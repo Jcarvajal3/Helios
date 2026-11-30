@@ -158,9 +158,12 @@ async function mensaje(m: EventoDeMensaje): Promise<void> {
   }
 
   // 3. Un código del directorio: el contacto del médico de esa tarjeta.
-  const codigo = codigoDelDirectorio(m.texto)
+  // También al pie de una foto: quien llega del directorio a veces adjunta
+  // algo con el mensaje de la tarjeta, y no es un comprobante (2026-11-30).
+  const conCodigo = m.texto ?? m.pie ?? null
+  const codigo = codigoDelDirectorio(conCodigo)
   if (codigo) {
-    const res = await atenderAlInteresado({ rpc, mensaje: m, codigo, variante: varianteDelDirectorio(m.texto) })
+    const res = await atenderAlInteresado({ rpc, mensaje: m, codigo, variante: varianteDelDirectorio(conCodigo) })
     await listo('paciente', res)
     return
   }

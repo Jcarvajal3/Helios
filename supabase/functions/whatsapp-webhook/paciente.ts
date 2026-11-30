@@ -22,7 +22,8 @@
 //   · un «sí» o un «no» cuando su orden ya venció → que pida que se la
 //     reenvíen;
 //   · una foto o un documento (un comprobante) → acuse y se calla 8 h;
-//   · alguien sin pagos en cuotas → un acuse y se calla 8 h;
+//   · alguien sin pagos en cuotas → un acuse y se calla 8 h, también si
+//     manda una foto (no es un comprobante: no tiene nada que pagar);
 //   · un teléfono de varios pacientes → pide la cédula antes de enseñar nada;
 //   · «gracias», «ok», «sí» (sin orden que esperarlo), un 👍, una reacción o
 //     un sticker → nada: no piden respuesta (`esCortesia`, 2026-11-20);
@@ -243,6 +244,15 @@ export async function atenderAlPaciente({
     }
   }
 
+  // Alguien sin pagos en cuotas con Helios: lo atiende el equipo. Antes que
+  // las fotos: quien no tiene nada que pagar no manda un comprobante (quería
+  // agendar y recibía «Recibimos tu comprobante», 2026-11-30).
+  if (ctx.perfiles.length === 0) {
+    await guardar({ humano: HORAS_DE_PERSONA })
+    await enviar(mensajeSinFinanciamientos(), null)
+    return { paso: 'sin_paciente', adjunto: esAdjunto }
+  }
+
   // Un comprobante (o cualquier foto o documento). Con el lector activo lo
   // lee el bot; si no, lo revisa una persona (en sombra, además, se lee).
   if (esAdjunto) {
@@ -256,13 +266,6 @@ export async function atenderAlPaciente({
     await guardar({ humano: HORAS_DE_PERSONA })
     await enviar(mensajeComprobante(perfil?.nombre ?? null), perfil?.id ?? null)
     return r ? { paso: 'comprobante', lector: r.mode ?? lector, lectura: r.id ?? null, motivo: r.motivo ?? null } : { paso: 'comprobante' }
-  }
-
-  // Alguien sin pagos en cuotas con Helios: lo atiende el equipo.
-  if (ctx.perfiles.length === 0) {
-    await guardar({ humano: HORAS_DE_PERSONA })
-    await enviar(mensajeSinFinanciamientos(), null)
-    return { paso: 'sin_paciente' }
   }
 
   // Un teléfono de varios pacientes: primero la cédula.

@@ -216,6 +216,20 @@ console.log('\nLos ecos de la app WhatsApp Business')
   comprueba(e?.kind === 'echo' && e.id === 'wamid.eco1' && e.to === '584140009501', 'el eco trae el chat y su wamid', JSON.stringify(e))
 }
 
+console.log('\nEl pie de una foto (2026-11-30)')
+{
+  const [e] = extraerEventos({
+    entry: [{ changes: [{ value: { messages: [{
+      id: 'wamid.foto', from: '584264352233', type: 'image',
+      image: { id: 'media-9', mime_type: 'image/jpeg', caption: 'Hola, quiero agendar una consulta con Dra. Ana. (Código DIR-5659-B)' },
+    }] } }] }],
+  })
+  const m = e?.kind === 'message' ? e : null
+  comprueba(m?.texto === null, 'el pie no es el texto (un «sí» al pie no es una respuesta)', String(m?.texto))
+  comprueba(m?.adjunto?.id === 'media-9', 'sigue siendo un adjunto')
+  comprueba(codigoDelDirectorio(m?.pie) === 'DIR-5659' && varianteDelDirectorio(m?.pie) === 'b', 'en el pie se encuentra el código del directorio', String(m?.pie))
+}
+
 console.log('\nLa cortesía no pide respuesta')
 const texto_ = (t: string) => ({ type: 'text', texto: t, boton: null, adjunto: null })
 for (const t of ['Sí', 'si', 'Gracias', 'gracias!!', 'Ok', 'ok gracias', 'Listo, muchas gracias 🙏', 'dale perfecto', 'Muy amable', 'Amén, bendiciones', '👍', '🙏🏼🙏🏼', 'De nada', 'Entendido']) {

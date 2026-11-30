@@ -25,6 +25,12 @@ export type EventoDeMensaje = {
   boton: string | null
   /** Una foto o un documento: su id en 360dialog y su tipo (para el lector de comprobantes). */
   adjunto: { id: string; mime: string } | null
+  /**
+   * El pie de una foto o un documento (`image.caption`). Aparte de `texto`
+   * para que un «sí» escrito al pie de un comprobante no se lea como una
+   * respuesta: solo se busca en él el código del directorio (2026-11-30).
+   */
+  pie?: string | null
   raw: Record<string, unknown>
 }
 
@@ -118,6 +124,7 @@ export function extraerEventos(body: unknown): Evento[] {
           texto(fila(msg.text)?.body) ?? texto(respuesta?.title) ?? texto(boton?.text) ?? null,
         boton: texto(respuesta?.id) ?? texto(boton?.payload) ?? null,
         adjunto: mediaId ? { id: mediaId, mime: texto(media?.mime_type) ?? '' } : null,
+        pie: texto(media?.caption),
         raw: msg,
       })
     }

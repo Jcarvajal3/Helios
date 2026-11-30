@@ -316,6 +316,14 @@ async function main() {
     )
   }
 
+  console.log('\nUna foto de quien no es paciente (2026-11-30)')
+  {
+    const r = await correr(FOTO, contexto({ perfiles: [], lector: 'activo' }))
+    comprueba(!r.textos.some((t) => t.includes('comprobante')), 'no le dice «Recibimos tu comprobante»', r.textos.join(' | '))
+    comprueba(r.textos[0]?.includes('Nuestro equipo te responderá'), 'le dice que lo atiende el equipo', r.textos[0])
+    comprueba(!r.fns.includes('bot_comprobante_nuevo') && r.guardados.some((g) => g.p_humano_horas === 8), 'no la encola y se calla 8 h')
+  }
+
   console.log('\nLa cortesía no pide respuesta (2026-11-20)')
   for (const texto of ['Gracias', 'ok gracias', 'Sí', '👍']) {
     const r = await correr({ texto }, contexto())
