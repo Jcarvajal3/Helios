@@ -72,6 +72,7 @@ SUITES=(
   email_dispatch_smoke
   whatsapp_dispatch_smoke
   whatsapp_webhook_smoke
+  numero_del_bot_o_paciente_smoke
   bot_smoke
   paciente_bot_smoke
   reminders_smoke
@@ -140,7 +141,10 @@ run_suite() {
   # Un fallo de CONEXIÓN del CLI (su rol temporal de login a veces no entra)
   # no es un fallo de la suite: se reintenta. Un error del SQL no.
   for intento in 1 2 3; do
-    salida="$(cd "$RAIZ" && supabase db query --linked --project-ref "$REF" -f "$tmp" 2>&1)"
+    # `--yes`: desde la CLI 3.x, sin él no corre nada en un proyecto de
+    # producción (contesta HostedMutationConsentRequiredError). La suite va en
+    # begin/rollback, así que no escribe.
+    salida="$(cd "$RAIZ" && supabase db query --linked --project-ref "$REF" --yes -f "$tmp" 2>&1)"
     if echo "$salida" | grep -q 'failed to connect' && ! echo "$salida" | grep -q 'Failed to run sql query'; then
       sleep $((intento * 3)); continue
     fi
@@ -162,10 +166,12 @@ for suite in "${SUITES[@]}"; do
   fi
 
   output="$(run_suite "$archivo")"
-  if echo "$output" | grep -q 'ERROR:\|failed to connect'; then
+  # Un error de la CLI (sin sesión, sin permiso, una opción que no conoce)
+  # también es rojo: antes salía verde sin haber corrido nada.
+  if echo "$output" | grep -q 'ERROR:\|failed to connect\|"_tag":"Error"\|unknown flag'; then
     failed=1
     printf '✗ %s\n' "$suite"
-    echo "$output" | grep 'ERROR:\|failed to connect' | sed 's/^/    /'
+    echo "$output" | grep 'ERROR:\|failed to connect\|"_tag":"Error"\|unknown flag' | sed 's/^/    /'
   else
     printf '✓ %s\n' "$suite"
   fi

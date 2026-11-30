@@ -799,9 +799,18 @@ bitácora.
   La persona tiene que ser personal activo (`gerente` o `cajero`) de esa
   clínica. El teléfono es un móvil venezolano y se guarda en E.164. Si el
   número ya está activo para otra persona → `22023` "Ese número ya está
-  registrado para {nombre}". Una persona con un número activo que recibe otro:
-  el anterior se revoca solo ("cambio de número"). Bitácora
-  `staff.whatsapp_set`.
+  registrado para {nombre}". Si el número es el teléfono de un paciente
+  (`profiles.phone_e164`) → `22023` "Ese número es el teléfono de un paciente
+  ({nombre})…" (20261130150000: el bot atiende ese número como personal y el
+  paciente se queda sin su bot). Registrar otra vez a la misma persona con su
+  mismo número devuelve su fila sin revisar nada. Una persona con un número
+  activo que recibe otro: el anterior se revoca solo ("cambio de número").
+  Bitácora `staff.whatsapp_set`.
+- Al revés, cambiar el teléfono de un paciente a un número activo del bot
+  (`helios_apply_patient_fields`: `admin_update_patient_contact` y las
+  solicitudes de cambio) → `22023` "Ese teléfono es el número del bot de
+  WhatsApp de una clínica…", sin decir de cuál. Solo se revisa si el teléfono
+  cambia.
 - `admin_revoke_staff_whatsapp(p_id uuid, p_reason text) → jsonb`. Motivo
   obligatorio. Borra la sesión del bot de ese número. Bitácora
   `staff.whatsapp_revoked`.
