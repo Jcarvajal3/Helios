@@ -96,10 +96,24 @@ begin
   returning id into v_ex;
   insert into public.lab_precios (laboratorio_id, examen_id, base_usd) values (v_lab, v_ex, 20);
 
-  -- Siembra: Lab nace apagado con cargo 15.
-  if (select modo from public.lab_ajustes where id) <> 'apagado' then
-    raise exception '0. Lab no nace apagado';
-  end if;
+  -- La siembra deja Lab apagado con cargo 15, pero en producción ya se movió
+  -- (en «prueba» desde el 2026-11-26): la suite arranca de ese estado dentro
+  -- de su transacción, como _ayudas.sql con el resto de la configuración real.
+  update public.lab_ajustes set modo = 'apagado', cargo_helios_usd = 15 where id;
+  -- Lo mismo con lo operativo: la suite cuenta paradas, muestras y totales
+  -- como si Lab estuviera vacío, y producción ya tiene muestras de prueba.
+  -- Se va con el rollback (también el trigger apagado: ALTER TABLE es
+  -- transaccional), igual que supabase/datos-de-prueba/lab_borrar.sql.
+  delete from public.lab_comprobante_lecturas;
+  alter table public.lab_kit_movimientos disable trigger lab_kit_movimientos_inmutable;
+  delete from public.lab_kit_movimientos;
+  alter table public.lab_kit_movimientos enable trigger lab_kit_movimientos_inmutable;
+  delete from public.lab_muestras;
+  delete from public.lab_parada_kits;
+  delete from public.lab_kit_pedidos;
+  delete from public.lab_paradas;
+  delete from public.lab_rutas;
+  delete from public.lab_comisiones;
 
   set local role authenticated;
 

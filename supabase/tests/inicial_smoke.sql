@@ -263,7 +263,7 @@ begin
 
   select * into v_c from public.charges where id = v_ca;
   if v_c.status <> 'awaiting_down_payment' or v_c.confirmed_at is not null or v_c.activated_at is not null
-     or v_c.down_payment_due_at not between now() + interval '119 minutes' and now() + interval '121 minutes' then
+     or v_c.down_payment_due_at not between now() + interval '179 minutes' and now() + interval '181 minutes' then
     raise exception '3. La orden no quedó esperando la inicial: %', to_jsonb(v_c);
   end if;
 
