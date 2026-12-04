@@ -48,6 +48,17 @@ la historia aquí.
   siguiente (`helios_settlement_run_for(d) = d + 1`). Se paga a diario, ya no
   los lunes.
 - `installment_interval_days` mueve solo las cuotas del paciente.
+- **Se le puede pagar antes** (2026-12-04): si el médico lo pide, el equipo
+  marca una mitad «por vencer» en Pagos a clínicas y la paga ese día. La
+  liquidación se crea entonces tal como la crearía el cron en su fecha, y el
+  cron ya no la repite. Con una mitad pagada, la orden ya no se revierte.
+- **Si la transferencia no es exacta, la diferencia pasa al siguiente pago**
+  (2026-12-04). Si se paga de menos, la mitad queda a medias y el resto sale
+  en los pagos siguientes. Si se paga de más, el sobrante queda como **saldo
+  a favor** del médico y se descuenta solo, de lo más antiguo a lo más nuevo,
+  de lo que tiene pendiente y de cada mitad nueva. La diferencia se puede
+  escribir en dólares o en bolívares (el panel saca los dólares con la tasa
+  del día). Detalle en docs/01 §2.21.
 - No le cuesta nada y no hay permanencia (cancela con aviso previo).
 - Especialidades: medicina, odontología y cosmetología.
 

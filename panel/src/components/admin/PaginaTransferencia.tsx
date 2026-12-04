@@ -163,6 +163,14 @@ export function PaginaTransferencia({
               {payout.note}
             </Callout>
           )}
+          {/* Se transfirió de más (2026-12-04): lo que sobra se descuenta solo
+              de los próximos pagos, y lo que ya se descontó sale abajo como
+              «Del saldo a favor». */}
+          {payout.saldoUsd != null && payout.saldoUsd > 0.005 && (
+            <Callout tone="success" titulo={`Quedó ${formatUsd(payout.saldoUsd)} de saldo a favor`}>
+              Se transfirió de más: se descuenta solo de los próximos pagos de {payout.merchant.name}.
+            </Callout>
+          )}
           <LoQueCubrio items={payout.items} payoutId={payout.id} />
         </MarcoDeFicha>
       )}
@@ -286,8 +294,17 @@ const COLUMNAS_CUBRIO: Array<Column<PayoutItem>> = [
     key: 'origen',
     header: 'Origen',
     sort: (i) => i.reason,
-    csv: (i) => MOTIVO_DE_LIQUIDACION[i.reason],
-    cell: (i) => <span className="text-on-surface-variant">{MOTIVO_DE_LIQUIDACION[i.reason]}</span>,
+    csv: (i) => `${MOTIVO_DE_LIQUIDACION[i.reason]}${i.delSaldo ? ' (del saldo a favor)' : ''}`,
+    cell: (i) => (
+      <span className="text-on-surface-variant">
+        {MOTIVO_DE_LIQUIDACION[i.reason]}
+        {i.delSaldo && (
+          <span className="mt-0.5 block">
+            <Badge tone="success">Del saldo a favor</Badge>
+          </span>
+        )}
+      </span>
+    ),
   },
   {
     key: 'vencia',

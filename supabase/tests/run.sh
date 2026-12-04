@@ -87,6 +87,7 @@ SUITES=(
   bienvenida_medico_whatsapp_smoke
   pago_masivo_smoke
   registro_pago_masivo_smoke
+  pago_anticipado_y_saldo_smoke
   bank_sms_smoke
   lector_comprobantes_smoke
   margen_de_pago_smoke

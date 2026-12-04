@@ -16,8 +16,12 @@ import {
 import type { Moneda } from '@/components/ui'
 import { RegistrarTransferencia } from '@/components/admin/caja/RegistrarTransferencia'
 import { SeccionSinLeer } from '@/components/admin/directorio/SeccionSinLeer'
-import { fetchMerchantSettlements, fetchMerchantUpcomingSettlements } from '@/features/admin/api'
-import type { Settlement } from '@/features/admin/api'
+import {
+  fetchMerchantSaldoAFavor,
+  fetchMerchantSettlements,
+  fetchMerchantUpcomingSettlements,
+} from '@/features/admin/api'
+import type { AdelantoDeMitad, SaldoAFavor, Settlement } from '@/features/admin/api'
 import { formatTasa } from '@/features/admin/ajustesReglas'
 import { partirPorMotivo } from '@/features/admin/clinicas/clinicas'
 import { MOTIVO_DE_LIQUIDACION } from '@/features/admin/liquidaciones'
@@ -58,8 +62,14 @@ type Grupo = {
  *
  * Los días que vienen llevan también las mitades de la consulta por vencer
  * (`porVencer`): todavía no son liquidaciones, pero sin ellas un día futuro
- * salía solo con la comisión de la secretaria. Suman en su día y no se pueden
- * marcar: se pagan cuando el cron las crea, no antes.
+ * salía solo con la comisión de la secretaria. Suman en su día y, desde el
+ * 2026-12-04, se pueden marcar para pagarlas por adelantado (un médico lo
+ * pide): nunca vienen marcadas, y la casilla del día solo las incluye en los
+ * días que no vienen marcados por defecto. Viajan aparte, como adelantos, y la
+ * base las crea y las paga en la misma transferencia.
+ *
+ * Si el médico tiene saldo a favor (se le transfirió de más), se dice arriba:
+ * la base lo descuenta sola de las próximas mitades.
  */
 export function LiquidacionesDelLocal({
   merchantId,
@@ -84,6 +94,12 @@ export function LiquidacionesDelLocal({
     queryKey: ['settlements', merchantId, 'por-vencer'],
     queryFn: () => fetchMerchantUpcomingSettlements(merchantId),
   })
+  // Bajo 'settlements' a propósito: todo lo que registra un pago ya invalida
+  // esa clave, y el saldo cambia con cada pago.
+  const saldo = useQuery({
+    queryKey: ['settlements', merchantId, 'saldo-a-favor'],
+    queryFn: () => fetchMerchantSaldoAFavor(merchantId),
+  })
 
   const [abiertos, setAbiertos] = useState<Set<string> | null>(null)
   const [completos, setCompletos] = useState<Set<string>>(new Set())
@@ -97,8 +113,13 @@ export function LiquidacionesDelLocal({
       ),
     [settlements.data, porVencer.data, cierre],
   )
-  // Lo que se puede marcar y pagar: lo que ya es liquidación.
+  // Lo que ya es liquidación y falta por pagar.
   const abiertas = useMemo(() => lineas.filter((s) => !s.porVencer && s.pendingUsd > SALDADA), [lineas])
+  // Lo que se puede marcar: lo anterior y las mitades por vencer, por adelantado.
+  const marcables = useMemo(
+    () => lineas.filter((s) => (s.porVencer ? Boolean(s.chargeId) : s.pendingUsd > SALDADA)),
+    [lineas],
+  )
 
   const grupos = useMemo<Grupo[]>(() => {
     const porCierre = new Map<string, Settlement[]>()
@@ -127,13 +148,18 @@ export function LiquidacionesDelLocal({
   const marcadas = tocado ?? porDefecto
 
   // Lo que FALTA de cada línea, no su monto: una liquidación pagada a medias
-  // debe el resto, y sumar el monto entero pagaría dos veces lo cobrado.
-  const totalMarcado = abiertas
-    .filter((s) => marcadas.has(s.id))
-    .reduce((sum, s) => sum + s.pendingUsd, 0)
+  // debe el resto, y sumar el monto entero pagaría dos veces lo cobrado. Los
+  // adelantos suman entero: no tienen nada pagado.
+  const lineasMarcadas = marcables.filter((s) => marcadas.has(s.id))
+  const totalMarcado = lineasMarcadas.reduce((sum, s) => sum + s.pendingUsd, 0)
   // Lo marcado en consultas y comisiones del personal: lo que falta de cada una.
   const desgloseMarcado = partirPorMotivo(
-    abiertas.filter((s) => marcadas.has(s.id)).map((s) => ({ reason: s.reason, amountUsd: s.pendingUsd })),
+    lineasMarcadas.map((s) => ({ reason: s.reason, amountUsd: s.pendingUsd })),
+  )
+  // Las que ya son liquidación viajan por su id; las por vencer, como adelanto.
+  const idsMarcados = lineasMarcadas.filter((s) => !s.porVencer).map((s) => s.id)
+  const adelantos: AdelantoDeMitad[] = lineasMarcadas.flatMap((s) =>
+    s.porVencer && s.chargeId ? [{ chargeId: s.chargeId, dueDate: s.dueDate }] : [],
   )
 
   function alternar(ids: string[], marcar: boolean) {
@@ -166,9 +192,12 @@ export function LiquidacionesDelLocal({
     )
   }
 
+  const saldoAFavor = saldo.data && saldo.data.saldoUsd > SALDADA ? saldo.data : null
+
   if (lineas.length === 0) {
     return (
       <Seccion titulo="Por día de pago">
+        {saldoAFavor && <AvisoDelSaldo saldo={saldoAFavor} />}
         {cierre && <AvisoDelCierre cierre={cierre} saldado={false} onVerTodos={onVerTodos} />}
         <EmptyState
           icon={<Landmark size={40} />}
@@ -189,7 +218,7 @@ export function LiquidacionesDelLocal({
   return (
     <Seccion
       titulo="Por día de pago"
-      info="Cada liquidación se paga en su día de pago (la consulta, a los 8 y a los 15 días de la orden; la comisión de la secretaria, junto con la primera mitad), sin depender de cuándo venza la cuota del paciente. Se paga un día, no una cuota suelta: cada día de pago lleva su estado, su total y una casilla que lo marca entero. Vienen marcados los atrasados y el de hoy."
+      info="Cada liquidación se paga en su día de pago (la consulta, a los 8 y a los 15 días de la orden; la comisión de la secretaria, junto con la primera mitad), sin depender de cuándo venza la cuota del paciente. Se paga un día, no una cuota suelta: cada día de pago lleva su estado, su total y una casilla que lo marca entero. Vienen marcados los atrasados y el de hoy. Una mitad que todavía no toca se puede marcar para pagarla por adelantado."
       controles={
         <span className="type-panel-caption text-panel-muted">
           {grupos.length} {grupos.length === 1 ? 'día de pago' : 'días de pago'} · {lineas.length}{' '}
@@ -197,11 +226,19 @@ export function LiquidacionesDelLocal({
         </span>
       }
     >
+      {saldoAFavor && <AvisoDelSaldo saldo={saldoAFavor} />}
       {cierre && <AvisoDelCierre cierre={cierre} saldado={saldado} onVerTodos={onVerTodos} />}
 
       <div className="flex flex-col gap-2">
         {grupos.map((grupo) => {
-          const pendientesDelGrupo = grupo.lineas.filter((s) => !s.porVencer && s.pendingUsd > SALDADA)
+          // La casilla del día marca lo que se puede pagar de él. En los días
+          // que vienen marcados (atrasados y hoy) deja fuera las mitades por
+          // vencer, para que lo de siempre siga saliendo entero y no «a
+          // medias»; en los que vienen, las incluye: marcarlo es adelantarlo.
+          const conAdelantos = !(grupo.atrasado || grupo.esteCierre)
+          const pendientesDelGrupo = grupo.lineas.filter(
+            (s) => marcables.includes(s) && (conAdelantos || !s.porVencer),
+          )
           const idsPendientes = pendientesDelGrupo.map((s) => s.id)
           const marcadasDelGrupo = idsPendientes.filter((id) => marcadas.has(id)).length
           const todas = idsPendientes.length > 0 && marcadasDelGrupo === idsPendientes.length
@@ -282,7 +319,7 @@ export function LiquidacionesDelLocal({
                     <LineaLiquidacion
                       key={s.id}
                       settlement={s}
-                      checked={!s.porVencer && marcadas.has(s.id)}
+                      checked={marcadas.has(s.id)}
                       onToggle={() => alternar([s.id], !marcadas.has(s.id))}
                     />
                   ))}
@@ -303,18 +340,47 @@ export function LiquidacionesDelLocal({
         })}
       </div>
 
-      {abiertas.length > 0 && (
+      {marcables.length > 0 && (
         <RegistrarTransferencia
           merchantId={merchantId}
           merchantName={merchantName}
-          settlementIds={[...marcadas]}
-          lineas={abiertas.filter((s) => marcadas.has(s.id))}
+          settlementIds={idsMarcados}
+          adelantos={adelantos}
+          lineas={lineasMarcadas}
           totalUsd={totalMarcado}
           desglose={desgloseMarcado}
           onRegistrado={() => setTocado(null)}
         />
       )}
     </Seccion>
+  )
+}
+
+/**
+ * El saldo a favor del médico: lo que se le transfirió de más y aún no se ha
+ * descontado. No hay nada que hacer con él: la base lo aplica sola.
+ */
+function AvisoDelSaldo({ saldo }: { saldo: SaldoAFavor }) {
+  const deDonde = saldo.transferencias.filter((t) => t.saldoUsd > SALDADA)
+  return (
+    <Callout
+      tone="success"
+      titulo={`Saldo a favor: ${formatUsd(saldo.saldoUsd)}`}
+      detalles={
+        deDonde.length > 0 ? (
+          <ul className="flex flex-col gap-0.5">
+            {deDonde.map((t) => (
+              <li key={t.payoutId}>
+                De la transferencia del {formatDay(t.paidOn)} ({formatUsd(t.amountUsd)}): quedan{' '}
+                {formatUsd(t.saldoUsd)}
+              </li>
+            ))}
+          </ul>
+        ) : undefined
+      }
+    >
+      Se le transfirió de más y se descuenta solo de los próximos pagos.
+    </Callout>
   )
 }
 
@@ -415,8 +481,8 @@ function TasasDeLaLinea({ settlement, pagada }: { settlement: Settlement; pagada
 /**
  * Una liquidación dentro de su día de pago: qué se devengó, de qué orden y cuánto
  * falta. En una pagada a medias, el monto original va al lado en pequeño; en
- * una de una orden en euros, lo que es en euros. Ni una ya pagada ni una mitad
- * por vencer se pueden marcar.
+ * una de una orden en euros, lo que es en euros. Una ya pagada no se puede
+ * marcar; una mitad por vencer sí, y marcada se paga por adelantado.
  */
 function LineaLiquidacion({
   settlement,
@@ -430,7 +496,7 @@ function LineaLiquidacion({
   const pagada = settlement.pendingUsd <= SALDADA
   const aMedias = !pagada && settlement.paidUsd > SALDADA
   const porVencer = settlement.porVencer === true
-  const bloqueada = pagada || porVencer
+  const bloqueada = porVencer ? !settlement.chargeId : pagada
 
   return (
     <label
@@ -444,7 +510,11 @@ function LineaLiquidacion({
         type="checkbox"
         checked={!bloqueada && checked}
         disabled={bloqueada}
-        title={porVencer ? 'Se podrá pagar cuando llegue su día de pago' : undefined}
+        title={
+          porVencer
+            ? `Todavía no toca: su día de pago es el ${formatDay(settlement.runDate)}. Marcada, se le paga por adelantado.`
+            : undefined
+        }
         onChange={onToggle}
         className="size-4 shrink-0 accent-on-surface disabled:opacity-30"
       />
@@ -464,7 +534,8 @@ function LineaLiquidacion({
         </Badge>
       )}
       {aMedias && <Badge>A medias</Badge>}
-      {porVencer && <Badge>Aún no toca</Badge>}
+      {porVencer && <Badge>Toca el {formatDay(settlement.runDate)}</Badge>}
+      {porVencer && checked && <Badge tone="warning">Por adelantado</Badge>}
       <span className="shrink-0 text-right">
         <span className="font-semibold tabular-nums text-on-surface">
           {formatUsd(pagada ? settlement.amountUsd : settlement.pendingUsd)}

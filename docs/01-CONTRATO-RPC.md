@@ -1679,6 +1679,124 @@ superadmin › Por cobrar (`/admin/cobranza`) y a la ficha de cada persona.
 - Panel: marco reducido (menú con Por cobrar; cualquier otra ruta de
   `/admin` lo lleva ahí). Se asigna en Ajustes › Equipo.
 
+### 2.21 El médico cobra antes y con saldo a favor (2026-12-04, 20261204120000)
+
+Dos cosas de Pagos a clínicas: pagarle a un médico una mitad que aún no
+vence, y que una transferencia que no es exacta se compense sola en los pagos
+siguientes. Regla en docs/REGLAS-DEL-NEGOCIO.md («El médico o centro»).
+
+**Pagar antes.** `admin_report_merchant_payout` (super admin, MFA) tiene un
+último parámetro nuevo:
+
+```
+admin_report_merchant_payout(p_merchant_id uuid, p_settlement_ids uuid[], p_method text,
+  p_reference text default null, p_amount_ves numeric default null, p_fx_rate numeric default null,
+  p_note text default null, p_amount_usd numeric default null, p_paid_on date default null,
+  p_receipt_path text default null, p_adelantos jsonb default null) → jsonb
+```
+
+- `p_adelantos`: `[{ "charge_id": uuid, "due_date": "YYYY-MM-DD" }]`, las
+  mitades «por vencer» que se pagan ya: las filas de
+  `admin_merchant_upcoming_settlements` (`charge_id`, `due_date` =
+  `settlement_due_date`). La RPC crea cada liquidación AHORA, igual que la
+  crearía el cron ese día (mismo monto, `installment_id` null, `reason`
+  `scheduled_installment`, `business_date` = `due_date` = la fecha de la
+  mitad, `pending`) y la suma a `p_settlement_ids`. Por eso el cron no la
+  repite y deja de salir en «por vencer», sin cambios en ninguno de los dos.
+  Con una mitad pagada la orden ya no se revierte.
+- Una mitad vale si es de una orden activa (`confirmed`) de `p_merchant_id`,
+  de un paciente que no es de prueba, con política `scheduled`, alguna cuota
+  de esa orden tiene ese `settlement_due_date`, la fecha es **hoy o
+  posterior** y la liquidación aún no existe. Si no:
+  `22023 'Esa mitad ya no está por vencer o no es de este médico'` (también
+  si el elemento no se puede leer). `p_adelantos` que no sea lista:
+  `22023 'Las mitades por adelantar van en una lista'`.
+- `p_settlement_ids` puede ir null o vacío si hay adelantos; sin ninguno de
+  los dos: `'Selecciona al menos una liquidación'`.
+- El pago masivo (`admin_register_bulk_payout`) la sigue llamando igual
+  (con nombres, sin adelantos). La firma de 10 argumentos se borró: las
+  llamadas posicionales de 10 siguen valiendo.
+
+**Pagar de más o de menos.** Se reparte como siempre, de la liquidación más
+antigua a la más nueva (`due_date`, `id`).
+
+- De menos: la última queda `partial` y el resto sigue pendiente (como antes).
+- De más: ya no da error (se fue `'No puedes registrar % cuando lo marcado
+  suma %'`). El sobrante queda como **saldo a favor del médico** en
+  `merchant_payouts.saldo_usd` y se aplica solo (abajo), en el acto, a lo que
+  el médico tenga abierto.
+- Menos de un céntimo de más es redondeo, no saldo: se registra lo marcado.
+- **Techo**: con sobrante, lo transferido no puede pasar de lo que Helios le
+  debe al médico en total (`−ledger.account_balance` de su
+  `merchant_payable`: todas sus órdenes activas, por vencer incluidas, menos
+  lo ya transferido). Si no: `22023 'No puedes pagarle $X a este médico:
+  Helios le debe $Y en total, contando lo que aún no toca'`. Frena el 5000
+  escrito por 50. Un pago exacto o de menos no mira el techo.
+- Bolívares calculados (sin `p_amount_ves`, Pago Móvil o transferencia): las
+  partes por moneda como siempre + `round(sobrante × tasa del dólar del día
+  del pago, 2)` (la escrita en `p_fx_rate` si todo lo marcado es en dólares).
+  Sin tasa del dólar ese día y con sobrante: `22023 'No hay tasa BCV del dólar
+  de ese día: cárgala en Ajustes › Tasa BCV'`.
+- El libro no cambia: debe `merchant_payable` / haber `cash` por todo lo
+  transferido. El acreedor del médico se abonó entero al confirmar la orden,
+  así que el sobrante adelanta lo que ya se le debe. Ninguna restricción
+  impide que `merchant_payable` quede deudor si se le pagara más que todo.
+- Bitácora `merchant.payout` + `saldo_usd` (el sobrante), `saldo_restante_usd`
+  y `adelantos`.
+
+Devuelve (las de antes, más las nuevas al final):
+
+```
+{ ok, payout_id, amount_usd, pending_usd, settlements, consultas_usd, comisiones_usd,
+  amount_ves, fx_rate, amount_eur, fx_rate_eur, paid_on,
+  excedente_usd,            -- lo transferido que no cubrió nada de lo marcado
+  saldo_usd,                -- el saldo a favor total del médico tras aplicarlo
+  saldo_transferencia_usd,  -- lo que de ESTA transferencia sigue a favor
+  adelantadas,       -- cuántas mitades se adelantaron
+  adelantos }        -- [{ charge_id, due_date, settlement_id }]
+```
+
+`settlements` cuenta lo marcado más lo adelantado. `consultas_usd` /
+`comisiones_usd` ya incluyen lo que el sobrante cubrió en el acto.
+
+**El saldo a favor.**
+
+- Columnas: `merchant_payouts.saldo_usd numeric(18,4) not null default 0`
+  (`0 ≤ saldo_usd ≤ amount_usd`; siempre `consultas_usd + comisiones_usd +
+  saldo_usd = amount_usd`). `merchant_payout_items.del_saldo boolean` (la
+  parte se pagó con el sobrante) y `created_at timestamptz`.
+- Interna `helios_aplicar_saldo_a_favor(p_merchant_id uuid) → numeric`
+  (sin permiso para la API): las transferencias del médico con saldo (por
+  `paid_on`, `created_at`) cubren sus liquidaciones `pending`/`partial` de la
+  más antigua a la más nueva, con la misma regla de `amount_cur` que el
+  reparto (lo que falta si la salda, la proporción si no). Cada parte es un
+  item `del_saldo` de la transferencia ORIGINAL; se recalculan su `saldo_usd`,
+  `consultas_usd` y `comisiones_usd`. Devuelve el saldo que le queda al médico.
+  Candado por médico (el mismo que el registro del pago). La comisión del
+  personal solo se cubre en su día (`due_date <= hoy`): nace al confirmar la
+  orden y, pagada ese mismo día, la orden ya no se podría revertir. Una
+  liquidación que otro tiene bloqueada (un pago masivo en curso) se salta
+  (`skip locked`), y el trigger no espera el candado del médico
+  (`pg_try_advisory_xact_lock`): ese saldo se aplica en la próxima vez.
+- Se aplica: al final de `admin_report_merchant_payout` y, con el constraint
+  trigger diferido `settlements_aplica_el_saldo` (`after insert on
+  settlements`, al final de la transacción), cada vez que nace una
+  liquidación del médico (la mitad del cron, la comisión del personal, un
+  adelanto). Si falla, queda un WARNING y no se tumba nada. Así «Toca pagar»,
+  el archivo del banco y la previsión ya muestran lo que falta descontado.
+- Interna `helios_crear_mitad_del_medico(p_charge_id uuid, p_due_date date) →
+  uuid`: la regla del monto de la mitad, que usan el cron
+  (`run_scheduled_settlements_batch`, igual que antes; `created` ya no cuenta
+  la de un paciente de prueba) y el adelanto. Candado por orden.
+- `admin_merchant_saldo_a_favor(p_merchant_id uuid) → jsonb` (solo el equipo,
+  `is_platform_admin()`, si no `42501 'No autorizado'`):
+  `{ saldo_usd, transferencias: [{ payout_id, paid_on, amount_usd, saldo_usd }] }`,
+  solo las que tienen saldo, de la más vieja a la más nueva.
+- Lecturas: `admin_merchant_payouts` añade `saldo_usd`; `admin_payout_detail`
+  añade `saldo_usd` y, en cada item, `del_saldo`.
+- El correo a la clínica (`pago_a_clinica`) añade «un adelanto de sus próximos
+  pagos ($X)» cuando la transferencia deja saldo.
+
 ## 3. Parámetros nuevos (`business_parameters`)
 
 | key | valor inicial | uso |
@@ -2041,6 +2159,8 @@ van en columnas `_cur`.
 - `admin_report_merchant_payout`: sin Bs ni tasa, los calcula por moneda con la
   tasa BCV de cada una del día del pago; una tasa escrita vale solo si lo
   marcado es de una sola moneda. Devuelve `amount_eur`, `fx_rate_eur`.
+  **(2026-12-04)** Puede ser de más (el sobrante es saldo a favor, sumado en
+  Bs a la tasa del dólar) y adelantar mitades por vencer: ver §2.21.
 - Lecturas con moneda: `admin_merchant_settlements` (`currency`, `amount_cur`,
   `paid_cur`, `pending_cur`, `pending_ves_hoy`), `admin_merchant_payouts` y
   `admin_payout_detail` (`amount_eur`, `fx_rate_eur`, items `currency`,

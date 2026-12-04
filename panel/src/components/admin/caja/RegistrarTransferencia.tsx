@@ -20,14 +20,17 @@ import type { Moneda } from '@/components/ui'
 import { AdjuntarComprobante } from '@/components/admin/caja/AdjuntarComprobante'
 import { DatosParaCopiar } from '@/components/admin/ficha-local/CuentaDePago'
 import { reportMerchantPayout, uploadPayoutReceipt } from '@/features/admin/api'
+import type { AdelantoDeMitad } from '@/features/admin/api'
 import { consultaCuentaDePago } from '@/features/admin/clinicas/api'
 import type { ConsultasYComisiones } from '@/features/admin/clinicas/clinicas'
+import { formatTasa } from '@/features/admin/ajustesReglas'
 import { fetchFxHistory } from '@/features/admin/fx'
 import {
   METODOS_DE_PAGO,
-  bolivaresPorMoneda,
+  bolivaresDelPago,
   medioConReferencia,
   monedasDe,
+  montoDelPago,
   nombreDelMedio,
   partesPorMoneda,
   tasaDelDia,
@@ -60,11 +63,21 @@ const DE_LA_MONEDA: Record<Moneda, string> = { USD: 'del dólar', EUR: 'del euro
  *
  * La tasa a mano es la de UNA moneda: si lo marcado mezcla dólares y euros no
  * se ofrece, y lo que se corrige es el total en bolívares.
+ *
+ * Desde el 2026-12-04:
+ *   - Lo marcado puede llevar mitades por vencer (`adelantos`): se pagan
+ *     antes de su día y la base las crea en la misma transferencia.
+ *   - Lo transferido puede no ser lo marcado (`montoDelPago`). De menos, lo
+ *     que falte se suma al próximo pago; de más, queda como saldo a favor del
+ *     médico y la base lo descuenta sola de lo siguiente. Si solo se escriben
+ *     los bolívares que salieron del banco, la diferencia se pasa a dólares a
+ *     la tasa del dólar del día.
  */
 export function RegistrarTransferencia({
   merchantId,
   merchantName,
   settlementIds,
+  adelantos,
   lineas,
   totalUsd,
   desglose,
@@ -72,10 +85,13 @@ export function RegistrarTransferencia({
 }: {
   merchantId: string
   merchantName: string
+  /** Las liquidaciones marcadas que ya existen. */
   settlementIds: string[]
-  /** Las liquidaciones marcadas, con su moneda: de ellas salen los bolívares. */
+  /** Las mitades por vencer marcadas: se pagan antes de su día. */
+  adelantos: AdelantoDeMitad[]
+  /** Todo lo marcado (también los adelantos), con su moneda: de ellas salen los bolívares. */
   lineas: LineaAPagar[]
-  /** Lo que FALTA de las liquidaciones marcadas: el máximo que se puede pagar. */
+  /** Lo que FALTA de lo marcado, adelantos incluidos. Pagar más deja saldo a favor. */
   totalUsd: number
   /** Lo marcado, partido en consultas y comisiones del personal (plan §6). */
   desglose?: ConsultasYComisiones
@@ -116,15 +132,6 @@ export function RegistrarTransferencia({
     staleTime: 5 * 60_000,
   })
 
-  // Vacío significa «todo lo marcado». Lo que no se entiende como cifra es
-  // NaN, y NaN no pasa `importeValido`.
-  const importeNum = importe.trim() === '' ? totalUsd : (leerMonto(importe) ?? NaN)
-  const importeValido = Number.isFinite(importeNum) && importeNum > 0 && importeNum <= totalUsd + 0.005
-  const parcial = importeValido && importeNum < totalUsd - 0.005
-  const dolares = importeValido ? importeNum : totalUsd
-  // Lo que el pago lleva en cada moneda, repartido como lo hará la base.
-  const partes = partesPorMoneda(lineas, dolares)
-
   const tasaBcv: Record<Moneda, number | null> = {
     USD: tasasDolar.data ? tasaDelDia(tasasDolar.data, fecha) : null,
     EUR: tasasEuro.data ? tasaDelDia(tasasEuro.data, fecha) : null,
@@ -141,22 +148,48 @@ export function RegistrarTransferencia({
   // Sin el historial (o sin tasa ese día), si se paga hoy todo lo marcado,
   // valen los bolívares de hoy que manda la base con cada liquidación.
   const vesDeHoy =
-    fecha === hoyCaracas() && !parcial && tasaEscrita === null && lineas.every((l) => l.pendingVesHoy != null)
+    fecha === hoyCaracas() && tasaEscrita === null && lineas.every((l) => l.pendingVesHoy != null)
       ? Math.round(lineas.reduce((s, l) => s + (l.pendingVesHoy ?? 0), 0) * 100) / 100
       : null
-  const bolivaresPorDefecto = bolivaresPorMoneda(partes, tasasUsadas) ?? vesDeHoy
+  /** Los bolívares que tocan por todo lo marcado: contra ellos se miden los escritos. */
+  const bolivaresDelTotal = bolivaresDelPago(lineas, totalUsd, tasasUsadas) ?? vesDeHoy
+  // La diferencia en bolívares se pasa a dólares a la tasa del dólar: la
+  // escrita si todo lo marcado es en dólares, la BCV del día si no.
+  const tasaDolar = unica === 'USD' && tasaEscrita !== null ? tasaEscrita : tasaBcv.USD
+
+  // Vacío significa «todo lo marcado» (o lo que digan los bolívares). Lo que
+  // no se entiende como cifra es NaN, y NaN no pasa `importeValido`.
+  const dolaresEscritos = importe.trim() === '' ? null : (leerMonto(importe) ?? NaN)
+  const monto = montoDelPago({
+    totalUsd,
+    dolaresEscritos,
+    bolivaresEscritos: conBolivares && !bolivaresIlegibles ? bolivaresEscritos : null,
+    bolivaresDelTotal,
+    tasaDolar,
+  })
+  const importeValido = Number.isFinite(monto.dolares) && monto.dolares > 0
+  const dolares = importeValido ? monto.dolares : totalUsd
+  const parcial = importeValido && monto.diferencia === 'de_menos'
+  const deMas = importeValido && monto.diferencia === 'de_mas'
+  // Lo que el pago lleva en cada moneda, repartido como lo hará la base. Lo
+  // que sobra (el saldo a favor) va en dólares, la moneda del libro.
+  const partes = partesPorMoneda(lineas, dolares)
+  if (deMas) partes.USD = Math.round((partes.USD + monto.diferenciaUsd) * 100) / 100
+  const bolivaresPorDefecto =
+    bolivaresDelPago(lineas, dolares, tasasUsadas) ?? (monto.diferencia === 'exacto' ? vesDeHoy : null)
+  const cuantas = settlementIds.length + adelantos.length
 
   const referenciaOk = !medioConReferencia(metodo) || referencia.trim().length > 0
   const fechaOk = fecha !== '' && fecha <= hoyCaracas()
 
   const bloqueo = !isSuperAdmin
     ? SOLO_SUPER_ADMIN
-    : settlementIds.length === 0
+    : cuantas === 0
       ? 'Marca al menos una liquidación.'
       : !referenciaOk
         ? 'Falta la referencia de la transferencia.'
         : !importeValido
-          ? `El monto tiene que ser mayor que cero y no pasar de ${formatUsd(totalUsd)}.`
+          ? 'El monto tiene que ser una cifra mayor que cero.'
           : !fechaOk
             ? 'La fecha de salida no puede ser futura.'
             : conBolivares && (tasaIlegible || bolivaresIlegibles)
@@ -175,13 +208,15 @@ export function RegistrarTransferencia({
           ? await uploadPayoutReceipt({ merchantId, file: comprobante })
           : undefined
 
-      await reportMerchantPayout({
+      return reportMerchantPayout({
         merchantId,
         settlementIds,
+        adelantos,
         method: metodo,
         reference: referencia.trim() || undefined,
         note: motivo,
-        amountUsd: parcial ? importeNum : undefined,
+        // Solo si no es lo marcado: de menos queda a medias, de más es saldo.
+        amountUsd: monto.amountUsd,
         paidOn: fecha || undefined,
         // Vacíos, el servidor aplica la tasa BCV de cada moneda del día de
         // salida. La tasa escrita solo viaja con una moneda: con dos, la base
@@ -191,9 +226,17 @@ export function RegistrarTransferencia({
         receiptPath,
       })
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       setConfirmando(false)
-      avisar(`Transferencia registrada: ${formatUsd(dolares)} a ${merchantName}`)
+      const adelantadas = r.adelantadas ?? adelantos.length
+      const saldo = r.saldoUsd ?? (deMas ? monto.diferenciaUsd : 0)
+      avisar(
+        `Transferencia registrada: ${formatUsd(dolares)} a ${merchantName}${
+          adelantadas > 0
+            ? `, con ${adelantadas} ${adelantadas === 1 ? 'mitad adelantada' : 'mitades adelantadas'}`
+            : ''
+        }${saldo > 0.005 ? `. Queda ${formatUsd(saldo)} de saldo a favor` : ''}`,
+      )
       setReferencia('')
       setImporte('')
       setTasa('')
@@ -232,7 +275,7 @@ export function RegistrarTransferencia({
         <h3 className="type-panel-section text-on-surface">Registrar una transferencia</h3>
         <InfoDot
           title="Registrar una transferencia"
-          what="Deja constancia de una transferencia que ya se hizo por fuera y baja lo que se le debe a la clínica. Se aplica a las liquidaciones marcadas arriba, de la más antigua a la más nueva. En bolívares, cada liquidación va a la tasa BCV de la moneda en que se cobró su orden (dólar o euro) del día en que salió del banco."
+          what="Deja constancia de una transferencia que ya se hizo por fuera y baja lo que se le debe a la clínica. Se aplica a las liquidaciones marcadas arriba, de la más antigua a la más nueva; si se transfirió de menos, lo que falta se suma al próximo pago, y si se transfirió de más, lo que sobra queda como saldo a favor del médico y se descuenta solo de sus próximos pagos. Una mitad que todavía no toca se puede marcar para pagarla por adelantado. En bolívares, cada liquidación va a la tasa BCV de la moneda en que se cobró su orden (dólar o euro) del día en que salió del banco."
         />
       </div>
 
@@ -286,6 +329,15 @@ export function RegistrarTransferencia({
           inputMode="decimal"
           placeholder={formatoMontoEditable(totalUsd)}
           error={!importeValido}
+          hint={
+            monto.origen === 'de_los_bolivares' && importeValido
+              ? `Equivale a ${formatUsd(monto.dolares)} por los bolívares escritos${
+                  tasaDolar !== null ? `, a ${formatTasa(tasaDolar)}` : ''
+                }.`
+              : monto.sinTasaParaDerivar
+                ? 'Sin la tasa del dólar de ese día no se sabe cuántos dólares son esos bolívares: si no es lo marcado, escribe los dólares.'
+                : 'Vacío, es lo marcado. Puede ser más o menos.'
+          }
         />
         {conBolivares && (
           <>
@@ -334,21 +386,37 @@ export function RegistrarTransferencia({
         <AdjuntarComprobante id={`comp-${merchantId}`} file={comprobante} onChange={setComprobante} />
       </div>
 
+      {adelantos.length > 0 && (
+        <Callout tone="info" titulo={adelantos.length === 1 ? 'Lleva un adelanto' : `Lleva ${adelantos.length} adelantos`}>
+          {adelantos.length === 1
+            ? 'Una mitad marcada todavía no tocaba pagarse: se le paga antes de su día y ese día ya no saldrá.'
+            : 'Hay mitades marcadas que todavía no tocaba pagar: se le pagan antes de su día y ese día ya no saldrán.'}
+        </Callout>
+      )}
+
       {parcial && (
         <Callout
           tone="warning"
-          titulo="Es un pago parcial"
-          detalles="Se aplica de la liquidación más antigua a la más nueva, y la última que alcance queda a medias."
+          titulo={`Pagas ${formatUsd(monto.diferenciaUsd)} de menos`}
+          detalles={`Se aplica de la liquidación más antigua a la más nueva y la última que alcance queda a medias${
+            adelantos.length > 0 ? ' (lo adelantado es lo último en cubrirse)' : ''
+          }. Lo que falte sigue saliendo en los pagos siguientes.`}
         >
-          A la clínica le quedarán por cobrar {formatUsd(totalUsd - importeNum)} de lo marcado.
+          Es un pago parcial: lo que falta se suma al próximo pago de {merchantName}.
+        </Callout>
+      )}
+
+      {deMas && (
+        <Callout tone="warning" titulo={`Pagas ${formatUsd(monto.diferenciaUsd)} de más`}>
+          Queda como saldo a favor de {merchantName} y se descuenta solo del próximo pago.
         </Callout>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-panel-control bg-panel-raised p-4">
         <span className="type-panel-body text-on-surface-variant">
-          {settlementIds.length}{' '}
-          {settlementIds.length === 1 ? 'liquidación marcada' : 'liquidaciones marcadas'}
-          {parcial && `, por ${formatUsd(totalUsd)}`}
+          {cuantas} {cuantas === 1 ? 'liquidación marcada' : 'liquidaciones marcadas'}
+          {adelantos.length > 0 && ` (${adelantos.length} por adelantado)`}
+          {monto.diferencia !== 'exacto' && importeValido && `, por ${formatUsd(totalUsd)}`}
           {desglose && (
             <span className="block type-panel-caption">
               Consultas {formatUsd(desglose.consultasUsd)} + Comisiones del personal{' '}
@@ -393,8 +461,16 @@ export function RegistrarTransferencia({
           detail={
             <p className="type-panel-body text-on-surface-variant">
               {parcial
-                ? `Cubre parte de las ${settlementIds.length} liquidaciones marcadas, de la más antigua a la más nueva. La última que alcance queda parcial y lo que falte sigue saliendo como atrasado en los pagos de los días siguientes.`
-                : `Cubre ${settlementIds.length} ${settlementIds.length === 1 ? 'liquidación' : 'liquidaciones'} por completo.`}{' '}
+                ? `Cubre parte de ${cuantas === 1 ? 'la liquidación marcada' : `las ${cuantas} liquidaciones marcadas`}, de la más antigua a la más nueva. La última que alcance queda parcial y los ${formatUsd(monto.diferenciaUsd)} que faltan se suman al próximo pago.`
+                : `Cubre ${cuantas} ${cuantas === 1 ? 'liquidación' : 'liquidaciones'} por completo.`}{' '}
+              {adelantos.length > 0 &&
+                (adelantos.length === cuantas
+                  ? `${cuantas === 1 ? 'Se paga' : 'Todas se pagan'} por adelantado: todavía no tocaba${cuantas === 1 ? '' : 'n'}. `
+                  : `${adelantos.length === 1 ? 'Una de ellas se paga' : `${adelantos.length} de ellas se pagan`} por adelantado: todavía no tocaba${adelantos.length === 1 ? '' : 'n'}. `)}
+              {deMas &&
+                `Sobran ${formatUsd(monto.diferenciaUsd)}: quedan como saldo a favor de ${merchantName} y se descuentan solos de sus próximos pagos. `}
+              {monto.origen === 'de_los_bolivares' &&
+                `Los dólares salen de los bolívares escritos, a la tasa del dólar de ese día. `}
               {desglose &&
                 !parcial &&
                 `Son ${formatUsd(desglose.consultasUsd)} de consultas y ${formatUsd(desglose.comisionesUsd)} de comisiones del personal, que la clínica le entrega a quien registró cada financiamiento. `}

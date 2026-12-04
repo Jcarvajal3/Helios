@@ -83,6 +83,11 @@ export function columnasDeTransferencias({ conLocal }: { conLocal: boolean }): A
               con {formatMoneda(p.amountEur, 'EUR')} en euros
             </span>
           )}
+          {p.saldoUsd != null && p.saldoUsd > 0.005 && (
+            <span className="block whitespace-nowrap type-panel-caption font-normal text-success">
+              {formatUsd(p.saldoUsd)} de saldo a favor
+            </span>
+          )}
         </>
       ),
     },

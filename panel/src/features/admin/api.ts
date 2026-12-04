@@ -639,10 +639,14 @@ export type Settlement = {
   runDate: string
   /**
    * Una mitad de la consulta que todavía no es liquidación: no ha llegado su
-   * fecha y el cron la creará ese día. Se enseña en su día de pago, pero no
-   * se puede pagar antes (`fetchMerchantUpcomingSettlements`).
+   * fecha y el cron la creará ese día. Se enseña en su día de pago y, desde
+   * el 2026-12-04, se puede pagar antes: viaja como adelanto (`chargeId` +
+   * `dueDate`) y la base la crea y la paga en la misma transferencia
+   * (`fetchMerchantUpcomingSettlements`).
    */
   porVencer?: boolean
+  /** La orden de una mitad por vencer: con su `dueDate`, lo que la identifica. */
+  chargeId?: string
   /**
    * La tasa BCV de su moneda hoy, en bolívares por unidad: la del euro en una
    * de una orden en euros, la del dólar si no. Es a la que se le paga hoy al
@@ -694,7 +698,8 @@ function leerTasasDeLaLinea(
  * al llegar su fecha y que hoy solo cuentan en «Por pagar en los próximos
  * días». Mismo cálculo que esa cifra (20261021220000), una línea por mitad,
  * con la forma de una liquidación para ponerla en su día de pago. No tienen
- * id en la base: el suyo es inventado y no se puede meter en una transferencia.
+ * id en la base: el suyo es inventado y no viaja en `p_settlement_ids`; para
+ * pagarlas antes se mandan como adelanto (`reportMerchantPayout`).
  */
 export async function fetchMerchantUpcomingSettlements(merchantId: string): Promise<Settlement[]> {
   const { data, error } = await supabase.rpc('admin_merchant_upcoming_settlements', {
@@ -707,6 +712,7 @@ export async function fetchMerchantUpcomingSettlements(merchantId: string): Prom
     const amountCur = Number(row.amount_cur ?? row.amount_usd)
     return {
       id: `por-vencer:${String(row.charge_id)}:${String(row.due_date)}`,
+      chargeId: String(row.charge_id),
       reason: row.reason as SettlementReason,
       status: 'pending' as const,
       amountUsd,
@@ -851,9 +857,27 @@ export async function fetchRunPayables(runDate: string): Promise<RunPayable[]> {
 export { METODOS_DE_PAGO } from '@/features/admin/liquidaciones'
 export type { PayoutMethod } from '@/features/admin/liquidaciones'
 
+/** Una mitad por vencer que se paga antes de su día (2026-12-04). */
+export type AdelantoDeMitad = { chargeId: string; dueDate: string }
+
+/** Lo que contesta la base al registrar una transferencia, lo que se usa. */
+export type PagoRegistrado = {
+  /** El saldo a favor del médico que queda después de aplicarlo. */
+  saldoUsd: number | null
+  /** Cuántas mitades por vencer se crearon y pagaron por adelantado. */
+  adelantadas: number | null
+}
+
 export async function reportMerchantPayout(params: {
   merchantId: string
+  /** Las liquidaciones que ya existen. Puede ir vacía si hay adelantos. */
   settlementIds: string[]
+  /**
+   * Mitades por vencer que se pagan antes de su día: la base las crea y las
+   * paga en la misma llamada. Solo viaja si hay alguna, para no pedirle el
+   * parámetro a una base que todavía no lo tenga.
+   */
+  adelantos?: AdelantoDeMitad[]
   method: PayoutMethod
   reference?: string
   amountVes?: number
@@ -864,14 +888,17 @@ export async function reportMerchantPayout(params: {
    */
   fxRate?: number
   note?: string
-  /** Menos que lo marcado: se reparte de la liquidación más antigua a la más
-   *  nueva y la última que alcanza queda parcial. Sin esto se paga todo. */
+  /** Distinto de lo marcado. Menos: se reparte de la liquidación más antigua
+   *  a la más nueva y la última que alcanza queda parcial. Más (2026-12-04):
+   *  lo que sobra queda como saldo a favor del médico y la base lo aplica sola
+   *  a lo siguiente que se le deba. Sin esto se paga todo lo marcado. */
   amountUsd?: number
   /** Cuándo salió del banco, que no es cuándo se registra. */
   paidOn?: string
   receiptPath?: string
-}): Promise<void> {
-  const { error } = await supabase.rpc('admin_report_merchant_payout', {
+}): Promise<PagoRegistrado> {
+  const adelantos = params.adelantos ?? []
+  const { data, error } = await supabase.rpc('admin_report_merchant_payout', {
     p_merchant_id: params.merchantId,
     p_settlement_ids: params.settlementIds,
     p_method: params.method,
@@ -882,8 +909,43 @@ export async function reportMerchantPayout(params: {
     p_amount_usd: params.amountUsd ?? null,
     p_paid_on: params.paidOn ?? null,
     p_receipt_path: params.receiptPath ?? null,
+    ...(adelantos.length > 0
+      ? { p_adelantos: adelantos.map((a) => ({ charge_id: a.chargeId, due_date: a.dueDate })) }
+      : {}),
   })
   if (error) throw error
+  const r = (data ?? {}) as Record<string, unknown>
+  return { saldoUsd: numeroONulo(r.saldo_usd), adelantadas: numeroONulo(r.adelantadas) }
+}
+
+/**
+ * El saldo a favor de un médico (2026-12-04): lo que se le transfirió de más
+ * y todavía no se ha descontado. La base lo aplica sola a las próximas
+ * mitades, de la más antigua a la más nueva; esto es para verlo.
+ */
+export type SaldoAFavor = {
+  saldoUsd: number
+  /** Las transferencias de las que sale, con lo que queda de cada una. */
+  transferencias: Array<{ payoutId: string; paidOn: string; amountUsd: number; saldoUsd: number }>
+}
+
+export async function fetchMerchantSaldoAFavor(merchantId: string): Promise<SaldoAFavor> {
+  const { data, error } = await supabase.rpc('admin_merchant_saldo_a_favor', {
+    p_merchant_id: merchantId,
+  })
+  if (error) throw error
+  const r = (data ?? {}) as Record<string, unknown>
+  return {
+    saldoUsd: Number(r.saldo_usd ?? 0),
+    transferencias: (Array.isArray(r.transferencias) ? (r.transferencias as Array<Record<string, unknown>>) : []).map(
+      (t) => ({
+        payoutId: String(t.payout_id),
+        paidOn: String(t.paid_on),
+        amountUsd: Number(t.amount_usd ?? 0),
+        saldoUsd: Number(t.saldo_usd ?? 0),
+      }),
+    ),
+  }
 }
 
 /**
@@ -990,6 +1052,8 @@ export type Payout = {
   ultimoVencimiento: string | null
   /** Consultas y comisiones del personal, si la base las manda. */
   desglose?: ConsultasYComisiones | null
+  /** Lo que de esta transferencia sigue como saldo a favor, si la base lo manda. */
+  saldoUsd?: number | null
 }
 
 export type PayoutFilters = {
@@ -1036,6 +1100,7 @@ function mapPayout(row: Record<string, unknown>): Payout {
     primerVencimiento: (row.primer_vencimiento as string | null) ?? null,
     ultimoVencimiento: (row.ultimo_vencimiento as string | null) ?? null,
     desglose: leerConsultasYComisiones(row),
+    saldoUsd: numeroONulo(row.saldo_usd),
   }
 }
 
@@ -1057,6 +1122,8 @@ export type PayoutItem = {
   chargeId: string | null
   orderNumber: number | null
   chargeDate: string | null
+  /** Se cubrió después, con el saldo a favor que dejó esta transferencia. */
+  delSaldo?: boolean
 }
 
 export type PayoutDetail = {
@@ -1085,6 +1152,8 @@ export type PayoutDetail = {
   items: PayoutItem[]
   /** Consultas y comisiones del personal: de la base, o de las líneas. */
   desglose?: ConsultasYComisiones | null
+  /** Lo que de esta transferencia sigue como saldo a favor, si la base lo manda. */
+  saldoUsd?: number | null
 }
 
 export async function fetchPayoutDetail(payoutId: string): Promise<PayoutDetail> {
@@ -1109,6 +1178,7 @@ export async function fetchPayoutDetail(payoutId: string): Promise<PayoutDetail>
     chargeId: item.charge_id ?? null,
     orderNumber: item.order_number == null ? null : Number(item.order_number),
     chargeDate: item.charge_date ?? null,
+    delSaldo: item.del_saldo === true,
   }))
 
   return {
@@ -1138,6 +1208,7 @@ export async function fetchPayoutDetail(payoutId: string): Promise<PayoutDetail>
       raw,
       items.map((i) => ({ reason: i.reason, amountUsd: i.appliedUsd })),
     ),
+    saldoUsd: numeroONulo(raw.saldo_usd),
   }
 }
 

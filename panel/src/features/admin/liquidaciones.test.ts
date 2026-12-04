@@ -6,9 +6,11 @@
 import {
   MOTIVO_DE_LIQUIDACION,
   aBolivares,
+  bolivaresDelPago,
   bolivaresPorMoneda,
   medioConReferencia,
   monedasDe,
+  montoDelPago,
   nombreDelMedio,
   partesPorMoneda,
   tasaDelDia,
@@ -72,6 +74,83 @@ comprueba(
 )
 comprueba(bolivaresPorMoneda({ USD: 55, EUR: 50 }, { USD: 200, EUR: null }) === null, 'sin la tasa del euro, no se inventa')
 comprueba(bolivaresPorMoneda({ USD: 55, EUR: 0 }, { USD: 200, EUR: null }) === 11000, 'sin euros no hace falta su tasa')
+
+// ── Pagar de más o de menos (2026-12-04) ──────────────────────────────────
+// Lo marcado son $100; a 200 Bs/$ tocaban Bs 20.000.
+const base = { totalUsd: 100, bolivaresDelTotal: 20000, tasaDolar: 200 }
+
+const vacio = montoDelPago({ ...base, dolaresEscritos: null, bolivaresEscritos: null })
+comprueba(
+  vacio.dolares === 100 && vacio.diferencia === 'exacto' && vacio.amountUsd === undefined,
+  'vacío es todo lo marcado y no manda dólares',
+  JSON.stringify(vacio),
+)
+
+const deMas = montoDelPago({ ...base, dolaresEscritos: 120, bolivaresEscritos: null })
+comprueba(
+  deMas.diferencia === 'de_mas' && deMas.diferenciaUsd === 20 && deMas.amountUsd === 120,
+  'dólares de más: lo que sobra es saldo a favor',
+  JSON.stringify(deMas),
+)
+
+const deMenos = montoDelPago({ ...base, dolaresEscritos: 60, bolivaresEscritos: null })
+comprueba(
+  deMenos.diferencia === 'de_menos' && deMenos.diferenciaUsd === 40 && deMenos.amountUsd === 60,
+  'dólares de menos: pago parcial',
+  JSON.stringify(deMenos),
+)
+
+const exacto = montoDelPago({ ...base, totalUsd: 28.475, dolaresEscritos: 28.47, bolivaresEscritos: null })
+comprueba(exacto.diferencia === 'exacto' && exacto.amountUsd === undefined, 'medio céntimo no es diferencia', JSON.stringify(exacto))
+
+const unCentimo = montoDelPago({ ...base, totalUsd: 28.48, dolaresEscritos: 28.47, bolivaresEscritos: null })
+comprueba(unCentimo.diferencia === 'de_menos' && unCentimo.amountUsd === 28.47, 'un céntimo sí es diferencia', JSON.stringify(unCentimo))
+
+const deLosBs = montoDelPago({ ...base, dolaresEscritos: null, bolivaresEscritos: 21000 })
+comprueba(
+  deLosBs.origen === 'de_los_bolivares' && deLosBs.dolares === 105 && deLosBs.amountUsd === 105 && deLosBs.diferencia === 'de_mas',
+  'Bs 1.000 de más a 200 son $5 de más',
+  JSON.stringify(deLosBs),
+)
+
+const menosBs = montoDelPago({ ...base, dolaresEscritos: null, bolivaresEscritos: 19000 })
+comprueba(menosBs.dolares === 95 && menosBs.diferencia === 'de_menos', 'Bs 1.000 de menos son $5 de menos', JSON.stringify(menosBs))
+
+const redondeo = montoDelPago({ ...base, dolaresEscritos: null, bolivaresEscritos: 20000.5 })
+comprueba(
+  redondeo.origen === 'total' && redondeo.amountUsd === undefined,
+  'medio bolívar de diferencia es redondeo',
+  JSON.stringify(redondeo),
+)
+
+const mandanLosDolares = montoDelPago({ ...base, dolaresEscritos: 100, bolivaresEscritos: 21000 })
+comprueba(
+  mandanLosDolares.origen === 'escrito' && mandanLosDolares.amountUsd === undefined,
+  'con dólares escritos, mandan los dólares',
+  JSON.stringify(mandanLosDolares),
+)
+
+const sinTasa = montoDelPago({ ...base, tasaDolar: null, dolaresEscritos: null, bolivaresEscritos: 21000 })
+comprueba(
+  sinTasa.sinTasaParaDerivar && sinTasa.dolares === 100 && sinTasa.amountUsd === undefined,
+  'sin tasa no se inventan los dólares',
+  JSON.stringify(sinTasa),
+)
+
+const sinTasaIguales = montoDelPago({ ...base, tasaDolar: null, dolaresEscritos: null, bolivaresEscritos: 20000 })
+comprueba(!sinTasaIguales.sinTasaParaDerivar, 'sin tasa, los Bs que tocaban no piden dólares', JSON.stringify(sinTasaIguales))
+
+const lineaUsd = [{ id: 'a', dueDate: '2026-10-08', currency: 'USD' as const, amountUsd: 50, amountCur: 50, pendingUsd: 50, pendingCur: 50 }]
+comprueba(
+  bolivaresDelPago(lineaUsd, 60, { USD: 200, EUR: null }) === 12000,
+  'los Bs de un pago de más: lo que sobra va a la tasa del dólar',
+  String(bolivaresDelPago(lineaUsd, 60, { USD: 200, EUR: null })),
+)
+comprueba(
+  bolivaresDelPago([lineas[0]], 66.32, { USD: 200, EUR: 230 }) === 13500,
+  'una línea en euros y $10 de más: €50 a la del euro y $10 a la del dólar',
+  String(bolivaresDelPago([lineas[0]], 66.32, { USD: 200, EUR: 230 })),
+)
 
 console.log(fallos === 0 ? '\nTODO BIEN' : `\n${fallos} FALLOS`)
 process.exit(fallos === 0 ? 0 : 1)

@@ -147,3 +147,108 @@ export function bolivaresPorMoneda(
   }
   return Math.round(total * 100) / 100
 }
+
+/**
+ * Los bolívares que tocan por un pago de `importeUsd` dólares: lo que cubre de
+ * las líneas, cada parte a la tasa de su moneda, y lo que sobre (el saldo a
+ * favor, 2026-12-04) a la tasa del dólar, que es la moneda del libro. `null`
+ * si falta una tasa.
+ */
+export function bolivaresDelPago(
+  lineas: ReadonlyArray<LineaAPagar>,
+  importeUsd: number,
+  tasas: Record<Moneda, number | null>,
+): number | null {
+  const partes = partesPorMoneda(lineas, importeUsd)
+  const pendiente = lineas.reduce((s, l) => s + l.pendingUsd, 0)
+  const sobra = Math.round((importeUsd - pendiente) * 100) / 100
+  if (sobra > 0) partes.USD = Math.round((partes.USD + sobra) * 100) / 100
+  return bolivaresPorMoneda(partes, tasas)
+}
+
+// ── Pagar de más o de menos (2026-12-04) ──────────────────────────────────
+
+/**
+ * Por debajo de un céntimo, lo transferido es lo marcado. Se compara en
+ * diezmilésimas para que 28,48 − 28,47 no dé 0,0099999.
+ */
+function difiere(a: number, b: number): boolean {
+  return Math.round(Math.abs(a - b) * 10_000) >= 100
+}
+
+export type DiferenciaDelPago = 'exacto' | 'de_mas' | 'de_menos'
+
+/**
+ * El monto que se registra en una transferencia a una clínica y cómo se llegó
+ * a él.
+ *
+ * Desde el 2026-12-04 lo transferido puede no ser lo marcado: de MENOS, la
+ * última liquidación que alcance queda a medias y lo que falte se suma al
+ * próximo pago; de MÁS, lo que sobra queda como saldo a favor del médico y la
+ * base lo descuenta sola de las próximas mitades.
+ *
+ * Mandan los dólares escritos. Sin ellos, si se escribieron los bolívares que
+ * salieron del banco y no son los que tocaban por lo marcado, la diferencia se
+ * pasa a dólares a la tasa del dólar del día: `total + (Bs escritos − Bs
+ * esperados) / tasa`. Sin tasa no se inventa: se avisa de que hay que escribir
+ * los dólares.
+ */
+export type MontoDelPago = {
+  /** Lo que se registra, en dólares. */
+  dolares: number
+  /** De dónde sale: lo marcado, los dólares escritos o los bolívares escritos. */
+  origen: 'total' | 'escrito' | 'de_los_bolivares'
+  diferencia: DiferenciaDelPago
+  /** Cuánto de más o de menos, en positivo. Cero si es exacto. */
+  diferenciaUsd: number
+  /** Se escribieron bolívares sin dólares y no hay con qué pasarlos a dólares. */
+  sinTasaParaDerivar: boolean
+  /** Lo que viaja como `p_amount_usd`: solo si no es lo marcado. */
+  amountUsd: number | undefined
+}
+
+export function montoDelPago(p: {
+  /** Lo que falta de lo marcado. */
+  totalUsd: number
+  /** Los dólares escritos; `null` si la casilla está vacía. */
+  dolaresEscritos: number | null
+  /** Los bolívares escritos; `null` si la casilla está vacía. */
+  bolivaresEscritos: number | null
+  /** Los bolívares que tocan por lo marcado entero; `null` sin tasa. */
+  bolivaresDelTotal: number | null
+  /** La tasa del dólar del día de salida (o la escrita, si todo es en dólares). */
+  tasaDolar: number | null
+}): MontoDelPago {
+  let dolares = p.totalUsd
+  let origen: MontoDelPago['origen'] = 'total'
+  let sinTasaParaDerivar = false
+
+  if (p.dolaresEscritos !== null) {
+    dolares = p.dolaresEscritos
+    origen = 'escrito'
+  } else if (p.bolivaresEscritos !== null) {
+    if (p.bolivaresDelTotal === null || p.tasaDolar === null || p.tasaDolar <= 0) {
+      // Si son justo los que tocaban, no hace falta tasa para saberlo.
+      sinTasaParaDerivar =
+        p.bolivaresDelTotal === null || Math.abs(p.bolivaresEscritos - p.bolivaresDelTotal) >= 0.01
+    } else {
+      const derivados =
+        Math.round((p.totalUsd + (p.bolivaresEscritos - p.bolivaresDelTotal) / p.tasaDolar) * 100) / 100
+      if (difiere(derivados, p.totalUsd)) {
+        dolares = derivados
+        origen = 'de_los_bolivares'
+      }
+    }
+  }
+
+  const distinto = difiere(dolares, p.totalUsd)
+  const diferencia: DiferenciaDelPago = !distinto ? 'exacto' : dolares > p.totalUsd ? 'de_mas' : 'de_menos'
+  return {
+    dolares,
+    origen,
+    diferencia,
+    diferenciaUsd: distinto ? Math.round(Math.abs(dolares - p.totalUsd) * 10_000) / 10_000 : 0,
+    sinTasaParaDerivar,
+    amountUsd: distinto ? dolares : undefined,
+  }
+}
