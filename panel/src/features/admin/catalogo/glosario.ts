@@ -127,7 +127,7 @@ export const glosario = [
     sinonimos: ['a cobrar', 'financiamiento + comisión', 'payable', 'deuda', 'lo que se cobra'],
     destino: { to: '/admin/metricas', search: { vista: 'cobros' } },
     definicion:
-      'La suma de las cuotas (payable) de los financiamientos de un periodo o de una semana de financiamiento: el financiado (sin comisión) más la Comisión Helios + IVA, que es lo que los pacientes tienen que transferir. En las órdenes desde el 2026-11-12 incluye la inicial; en las cohortes (Cobros), solo las cuotas 1 y 2, porque la inicial se cobra el día del «Sí» o la orden se anula. Se enseña siempre con su desglose a la vista («financiado $X · Comisión Helios $Y»), nunca como un total suelto. Los cargos por atraso no entran.',
+      'La suma de las cuotas 1 y 2 (payable, sin la inicial) de los financiamientos de un periodo o de una semana de financiamiento: su parte financiada (sin comisión) más su Comisión Helios + IVA, que es lo que queda por transferir tras la inicial (las órdenes anteriores al 2026-11-12 no tenían inicial). Se enseña siempre con su desglose a la vista («financiado $X · Comisión Helios $Y»), nunca como un total suelto. Los cargos por atraso no entran.',
   },
   {
     tipo: 'termino',

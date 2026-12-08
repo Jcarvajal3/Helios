@@ -84,9 +84,14 @@ select jsonb_build_object(
                                       and not ((select j from un_miercoles)->'anterior'->>'misma_altura')::boolean,
   'una_futura_es_la_en_curso',        ((select j from futura)->'semana'->>'desde')::date = (select l from lunes),
   'las_cifras_traen_sus_claves',      (select j from esta)->'cifras' ?& array['financed_usd', 'fee_usd', 'payable_usd',
-                                        'servicio_usd', 'iva_usd', 'consumos', 'ticket_medio_usd', 'personas', 'nuevas'],
+                                        'servicio_usd', 'iva_usd', 'inicial_payable_usd', 'inicial_financed_usd',
+                                        'inicial_fee_usd', 'a_cobrar_payable_usd', 'a_cobrar_financed_usd',
+                                        'a_cobrar_fee_usd', 'consumos', 'ticket_medio_usd', 'personas', 'nuevas'],
   'la_comparacion_trae_sus_claves',   (select j from esta)->'comparacion' ?& array['financed_usd', 'fee_usd', 'payable_usd',
-                                        'consumos', 'personas'],
+                                        'inicial_payable_usd', 'a_cobrar_payable_usd', 'consumos', 'personas'],
+  'inicial_mas_a_cobrar_cuadra',      abs((((select j from esta)->'cifras'->>'inicial_payable_usd')::numeric
+                                         + ((select j from esta)->'cifras'->>'a_cobrar_payable_usd')::numeric)
+                                         - ((select j from esta)->'cifras'->>'payable_usd')::numeric) < 0.005,
   'las_noches_son_una_lista',         jsonb_typeof((select j from esta)->'noches') = 'array',
   'cada_noche_trae_su_desglose',      coalesce((select bool_and(x ?& array['business_date', 'merchant_id', 'nombre', 'consumos',
                                         'personas', 'nuevas', 'financed_usd', 'fee_usd', 'payable_usd', 'ticket_medio_usd'])

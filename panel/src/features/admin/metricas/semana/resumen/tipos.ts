@@ -15,12 +15,20 @@ export type CifrasDelTramo = {
   financedUsd: number
   /** La Comisión Helios con su IVA: `payable − financed`. */
   feeUsd: number
-  /** Total a cobrar: facturado + Comisión Helios + IVA. Solo con sus dos partes. */
+  /** Total de los financiamientos: facturado + Comisión Helios + IVA (inicial + cuotas 1 y 2). */
   payableUsd: number
   /** La Comisión Helios SIN IVA (el ingreso de Helios). */
   servicioUsd: number
   /** El IVA de la Comisión Helios: `comisión − servicio`. */
   ivaUsd: number
+  /** Lo ya cobrado en inicial (cuota 0 pagada): facturado + Comisión Helios + IVA. */
+  inicialPayableUsd: number
+  inicialFinancedUsd: number
+  inicialFeeUsd: number
+  /** Total a cobrar en cuotas 1 y 2 (sin la inicial): facturado + Comisión Helios + IVA. */
+  aCobrarPayableUsd: number
+  aCobrarFinancedUsd: number
+  aCobrarFeeUsd: number
   consumos: number
   /** Sin la comisión. `null` sin consumos: no hay ticket de nada. */
   ticketMedioUsd: number | null

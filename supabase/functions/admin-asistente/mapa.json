@@ -742,6 +742,18 @@
       "search": {}
     },
     {
+      "id": "compras-amazon",
+      "titulo": "Compras Amazon",
+      "descripcion": "Solicitudes de compra de insumos y equipos médicos en Amazon: revisión aduanal, conciliación de pagos en bolívares, seguimiento logístico, tarifas y simulador interactivo de WhatsApp.",
+      "ruta": "/admin/compras",
+      "espacio": "seguimiento",
+      "search": {
+        "tab": [
+          "simulador"
+        ]
+      }
+    },
+    {
       "id": "personas",
       "titulo": "Pacientes",
       "descripcion": "Todos los pacientes que registraron las clínicas, con su ficha: cupo, datos, financiamientos, pagos e historial.",
@@ -1106,21 +1118,28 @@
     {
       "id": "total-facturado-de-la-semana",
       "titulo": "Total financiado de la semana (sin comisión)",
-      "que": "Sin la Comisión Helios: la suma de los financiamientos confirmados de la semana (de lunes a domingo, por día operativo; la semana en curso, hasta ahora), de todas las clínicas o de una. Es la fila «Total financiado» de Semana › Rendimiento. Se compara con la semana anterior a la misma altura y va junto a la Comisión Helios + IVA y al total a cobrar, que suman con él.",
+      "que": "Sin la Comisión Helios: la suma de los financiamientos confirmados de la semana (de lunes a domingo, por día operativo; la semana en curso, hasta ahora), de todas las clínicas o de una. Es la fila «Total financiado» de Semana › Rendimiento. Se compara con la semana anterior a la misma altura.",
       "rpc": "admin_metricas_semana_resumen",
       "pantalla": "metricas"
     },
     {
       "id": "service-comisión-e-iva-de-la-semana",
       "titulo": "Comisión Helios + IVA de la semana",
-      "que": "La Comisión Helios de los financiamientos de la semana con su IVA dentro: el total a cobrar menos el total financiado. Se enseña partido en la Comisión Helios sin IVA (el ingreso de Helios) y el IVA, y siempre entre el total financiado y el total a cobrar, frente a la semana anterior a la misma altura.",
+      "que": "La Comisión Helios de los financiamientos de la semana con su IVA dentro. Se enseña partido en la Comisión Helios sin IVA (el ingreso de Helios) y el IVA, frente a la semana anterior a la misma altura.",
       "rpc": "admin_metricas_semana_resumen",
       "pantalla": "metricas"
     },
     {
       "id": "total-a-cobrar-de-la-semana",
       "titulo": "Total a cobrar de la semana",
-      "que": "Lo que los pacientes pagan, en la inicial y sus dos cuotas (las órdenes de antes del 2026-11-12, solo en dos cuotas), por los financiamientos de la semana: el total financiado (sin comisión) más la Comisión Helios y su IVA. No es un total suelto: se enseña siempre con sus dos sumandos al lado, en la tarjeta, en la tabla y en el CSV.",
+      "que": "Lo que falta por cobrar en las cuotas 1 y 2 (sin la inicial) por los financiamientos de la semana: su parte financiada (sin comisión) más su Comisión Helios y su IVA. Se enseña siempre con sus dos partes en el pie y en el globo.",
+      "rpc": "admin_metricas_semana_resumen",
+      "pantalla": "metricas"
+    },
+    {
+      "id": "cobrado-en-inicial-de-la-semana",
+      "titulo": "Cobrado en inicial de la semana",
+      "que": "Lo ya cobrado en la inicial (cuota 0) de los financiamientos confirmados de la semana: su parte financiada más su Comisión Helios + IVA. Sumado al Total a cobrar (cuotas 1 y 2) da el total de los financiamientos de la semana. Se compara con la semana anterior a la misma altura.",
       "rpc": "admin_metricas_semana_resumen",
       "pantalla": "metricas"
     },

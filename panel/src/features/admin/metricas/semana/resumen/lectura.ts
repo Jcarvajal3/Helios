@@ -28,13 +28,31 @@ function tramo(v: unknown): CifrasDelTramo | null {
   if (!f) return null
   const financedUsd = numero(f.financed_usd)
   const payableUsd = numero(f.payable_usd)
+  const feeUsd = numeroONulo(f.fee_usd) ?? feeDeducido(payableUsd, financedUsd)
+
+  const inicialPayableUsd = numeroONulo(f.inicial_payable_usd) ?? 0
+  const inicialFinancedUsd = numeroONulo(f.inicial_financed_usd) ?? 0
+  const inicialFeeUsd = numeroONulo(f.inicial_fee_usd) ?? feeDeducido(inicialPayableUsd, inicialFinancedUsd)
+
+  const aCobrarPayableUsd =
+    numeroONulo(f.a_cobrar_payable_usd) ?? Math.round((payableUsd - inicialPayableUsd) * 100) / 100
+  const aCobrarFinancedUsd =
+    numeroONulo(f.a_cobrar_financed_usd) ?? Math.round((financedUsd - inicialFinancedUsd) * 100) / 100
+  const aCobrarFeeUsd = numeroONulo(f.a_cobrar_fee_usd) ?? feeDeducido(aCobrarPayableUsd, aCobrarFinancedUsd)
+
   return {
     financedUsd,
     // Si la base no lo manda, se deduce: es su definición (payable − financed).
-    feeUsd: numeroONulo(f.fee_usd) ?? feeDeducido(payableUsd, financedUsd),
+    feeUsd,
     payableUsd,
     servicioUsd: numero(f.servicio_usd),
     ivaUsd: numero(f.iva_usd),
+    inicialPayableUsd,
+    inicialFinancedUsd,
+    inicialFeeUsd,
+    aCobrarPayableUsd,
+    aCobrarFinancedUsd,
+    aCobrarFeeUsd,
     consumos: numero(f.consumos),
     ticketMedioUsd: numeroONulo(f.ticket_medio_usd),
     personas: numero(f.personas),

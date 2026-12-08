@@ -126,7 +126,7 @@ const REGISTRO = {
         id: 'resumen',
         titulo: 'Resumen',
         descripcion:
-          'Total financiado (sin comisión), Comisión Helios + IVA y total a cobrar de la semana, con los financiamientos y los pacientes.',
+          'Total financiado (sin comisión), Comisión Helios + IVA, cobrado en inicial y total a cobrar, con financiamientos y pacientes.',
         carpeta: 'semana',
       },
       {

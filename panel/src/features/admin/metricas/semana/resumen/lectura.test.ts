@@ -49,11 +49,18 @@ igual(leerResumen(respuestaCruda({ local: 'abc' })).local, 'abc', 'con clínica'
 console.log('── Las cifras ────────────────────────────────────────────────')
 igual(r.cifras.financedUsd, 1129, 'total financiado: el financiamiento sin comisión')
 igual(r.cifras.feeUsd, 261.92, 'Comisión Helios + IVA')
-igual(r.cifras.payableUsd, 1390.92, 'total a cobrar')
+igual(r.cifras.payableUsd, 1390.92, 'total de los financiamientos')
+igual(r.cifras.inicialPayableUsd, 695.46, 'cobrado en inicial')
+igual(r.cifras.aCobrarPayableUsd, 695.46, 'total a cobrar (cuotas 1 y 2)')
+igual(
+  Math.round((r.cifras.inicialPayableUsd + r.cifras.aCobrarPayableUsd) * 100) / 100,
+  r.cifras.payableUsd,
+  'inicial + cuotas 1 y 2 = total de los financiamientos',
+)
 igual(
   Math.round((r.cifras.financedUsd + r.cifras.feeUsd) * 100) / 100,
   r.cifras.payableUsd,
-  'el total a cobrar es financiado + comisión',
+  'el total de los financiamientos es financiado + comisión',
 )
 igual([r.cifras.servicioUsd, r.cifras.ivaUsd], [225.8, 36.12], 'la comisión sin IVA y su IVA')
 igual([r.cifras.consumos, r.cifras.personas, r.cifras.nuevas], [43, 61, 30], 'financiamientos, pacientes y nuevos')
@@ -83,6 +90,8 @@ const sinFee = leerResumen({
   cifras: { financed_usd: 100, payable_usd: 123.2, consumos: 2, personas: 3 },
 })
 igual(sinFee.cifras.feeUsd, 23.2, 'sin fee_usd, se deduce: payable − financed')
+igual(sinFee.cifras.inicialPayableUsd, 0, 'sin inicial_* en respuesta vieja, inicial = 0')
+igual(sinFee.cifras.aCobrarPayableUsd, 123.2, 'sin a_cobrar_* en respuesta vieja, a cobrar = payable')
 igual(sinFee.cifras.ticketMedioUsd, null, 'sin ticket, null (no cero)')
 const sinConsumo = leerResumen({
   ...respuestaCruda({ noches: [] }),

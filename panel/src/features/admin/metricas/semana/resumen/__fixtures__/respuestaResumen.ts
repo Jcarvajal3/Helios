@@ -9,6 +9,12 @@ type Tramo = {
   payable_usd: number
   servicio_usd: number
   iva_usd: number
+  inicial_payable_usd: number
+  inicial_financed_usd: number
+  inicial_fee_usd: number
+  a_cobrar_payable_usd: number
+  a_cobrar_financed_usd: number
+  a_cobrar_fee_usd: number
   consumos: number
   ticket_medio_usd: number | null
   personas: number
@@ -21,6 +27,12 @@ const SEMANA: Tramo = {
   payable_usd: 1390.92,
   servicio_usd: 225.8,
   iva_usd: 36.12,
+  inicial_payable_usd: 695.46,
+  inicial_financed_usd: 564.5,
+  inicial_fee_usd: 130.96,
+  a_cobrar_payable_usd: 695.46,
+  a_cobrar_financed_usd: 564.5,
+  a_cobrar_fee_usd: 130.96,
   consumos: 43,
   ticket_medio_usd: 26.26,
   personas: 61,
@@ -33,6 +45,12 @@ const ANTERIOR: Tramo = {
   payable_usd: 1251.1,
   servicio_usd: 203.1,
   iva_usd: 32.5,
+  inicial_payable_usd: 625.55,
+  inicial_financed_usd: 507.75,
+  inicial_fee_usd: 117.8,
+  a_cobrar_payable_usd: 625.55,
+  a_cobrar_financed_usd: 507.75,
+  a_cobrar_fee_usd: 117.8,
   consumos: 45,
   ticket_medio_usd: 22.57,
   personas: 58,
@@ -46,6 +64,13 @@ function semanaVieja(desde: string, hasta: string, factor: number): Record<strin
   const servicio = t(ANTERIOR.servicio_usd)
   const iva = t(ANTERIOR.iva_usd)
   const fee = Math.round((servicio + iva) * 100) / 100
+  const payable = Math.round((financed + fee) * 100) / 100
+  const inicialFinanced = Math.round((financed / 2) * 100) / 100
+  const inicialFee = Math.round((fee / 2) * 100) / 100
+  const inicialPayable = Math.round((inicialFinanced + inicialFee) * 100) / 100
+  const aCobrarFinanced = Math.round((financed - inicialFinanced) * 100) / 100
+  const aCobrarFee = Math.round((fee - inicialFee) * 100) / 100
+  const aCobrarPayable = Math.round((aCobrarFinanced + aCobrarFee) * 100) / 100
   const consumos = Math.round(ANTERIOR.consumos * factor)
   return {
     desde,
@@ -55,9 +80,15 @@ function semanaVieja(desde: string, hasta: string, factor: number): Record<strin
     en_curso: false,
     financed_usd: financed,
     fee_usd: fee,
-    payable_usd: Math.round((financed + fee) * 100) / 100,
+    payable_usd: payable,
     servicio_usd: servicio,
     iva_usd: iva,
+    inicial_payable_usd: inicialPayable,
+    inicial_financed_usd: inicialFinanced,
+    inicial_fee_usd: inicialFee,
+    a_cobrar_payable_usd: aCobrarPayable,
+    a_cobrar_financed_usd: aCobrarFinanced,
+    a_cobrar_fee_usd: aCobrarFee,
     consumos,
     ticket_medio_usd: consumos > 0 ? Math.round((financed / consumos) * 100) / 100 : null,
     personas: Math.round(ANTERIOR.personas * factor),

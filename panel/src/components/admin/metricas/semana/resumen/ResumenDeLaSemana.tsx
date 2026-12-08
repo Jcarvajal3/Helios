@@ -8,13 +8,14 @@ import type { PropsPestana } from '@/features/admin/metricas/tipos'
 import { CifrasDelResumen } from './CifrasDelResumen'
 
 /**
- * Semana › Resumen: ¿cuánto se facturó esta semana, cuánto hay que cobrar y
- * cuánta gente vino?
+ * Semana › Resumen: ¿cuánto se financió esta semana, cuánto se cobró en
+ * inicial, cuánto queda por cobrar en cuotas y cuánta gente vino?
  * ══════════════════════════════════════════════════════════════════════════
  *
- * Arriba, el desglose que suma —Total facturado (sin comisión) + Comisión Helios + IVA
- * = Total a cobrar— y los consumos y los usuarios, cada cifra frente a la
- * semana anterior a la misma altura y con su chispa de ocho semanas. Sale de
+ * Seis cifras: Total financiado (sin comisión), Comisión Helios + IVA, Total
+ * a cobrar (cuotas 1 y 2, sin la inicial), Financiamientos, Pacientes que se
+ * financiaron y Cobrado en inicial, cada cifra frente a la semana anterior a
+ * la misma altura y con su chispa de ocho semanas. Sale de
  * `admin_metricas_semana_resumen`, que respeta la semana y el local de arriba.
  *
  * Pinta lo que usó la base (su semana y su «hoy»), no lo que pidió el

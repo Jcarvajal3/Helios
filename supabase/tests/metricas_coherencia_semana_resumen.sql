@@ -155,6 +155,24 @@ x_d4(entidad, e, o) as (
                        and (r.mid is null or pl.merchant_id = r.mid))::numeric,
          (r.j->'cifras'->>'nuevas')::numeric from r
 ),
+x_d5(entidad, e, o) as (
+  select r.entidad, (select coalesce(sum(i.amount_usd), 0) from public.installments i
+                     join public.charges c on c.id = i.charge_id
+                     where c.status = 'confirmed' and not c.is_test and not i.is_test
+                       and i.sequence = 0 and i.status = 'paid'
+                       and c.business_date between r.lunes and r.hasta
+                       and (r.mid is null or c.merchant_id = r.mid)),
+         (r.j->'cifras'->>'inicial_payable_usd')::numeric from r
+),
+x_d6(entidad, e, o) as (
+  select r.entidad, (select coalesce(sum(i.amount_usd), 0) from public.installments i
+                     join public.charges c on c.id = i.charge_id
+                     where c.status = 'confirmed' and not c.is_test and not i.is_test
+                       and i.sequence > 0
+                       and c.business_date between r.lunes and r.hasta
+                       and (r.mid is null or c.merchant_id = r.mid)),
+         (r.j->'cifras'->>'a_cobrar_payable_usd')::numeric from r
+),
 
 -- ── N: las noches ────────────────────────────────────────────────────────
 x_n1(entidad, e, o) as (
@@ -225,13 +243,14 @@ x_l2(entidad, e, o) as (
 -- Una semana sin consumos no tiene cohorte: ahí todo vale cero.
 x_x1(entidad, e, o) as (
   select r.entidad || ' ' || c.k,
-         coalesce(case c.k when 'payable_usd' then (cof.x->'a_cobrar'->>'payable_usd')::numeric
-                           when 'fee_usd'     then (cof.x->'a_cobrar'->>'fee_usd')::numeric
+         coalesce(case c.k when 'a_cobrar_payable_usd'  then (cof.x->'a_cobrar'->>'payable_usd')::numeric
+                           when 'a_cobrar_financed_usd' then (cof.x->'a_cobrar'->>'financed_usd')::numeric
+                           when 'a_cobrar_fee_usd'      then (cof.x->'a_cobrar'->>'fee_usd')::numeric
                            else (cof.x->>c.k)::numeric end, 0),
          (r.j->'cifras'->>c.k)::numeric
   from r
   left join cof on cof.lunes = r.lunes and cof.mid is not distinct from r.mid
-  cross join (values ('financed_usd'), ('fee_usd'), ('payable_usd'), ('consumos'), ('personas')) c(k)
+  cross join (values ('financed_usd'), ('a_cobrar_financed_usd'), ('a_cobrar_fee_usd'), ('a_cobrar_payable_usd'), ('consumos'), ('personas')) c(k)
 ),
 
 -- ── F: la regla del fee ──────────────────────────────────────────────────
@@ -244,6 +263,9 @@ x_f1(entidad, o) as (
   select entidad,
          abs((t->>'financed_usd')::numeric + (t->>'fee_usd')::numeric - (t->>'payable_usd')::numeric) < 0.005
          and abs((t->>'servicio_usd')::numeric + (t->>'iva_usd')::numeric - (t->>'fee_usd')::numeric) < 0.005
+         and abs((t->>'inicial_financed_usd')::numeric + (t->>'inicial_fee_usd')::numeric - (t->>'inicial_payable_usd')::numeric) < 0.005
+         and abs((t->>'a_cobrar_financed_usd')::numeric + (t->>'a_cobrar_fee_usd')::numeric - (t->>'a_cobrar_payable_usd')::numeric) < 0.005
+         and abs((t->>'inicial_payable_usd')::numeric + (t->>'a_cobrar_payable_usd')::numeric - (t->>'payable_usd')::numeric) < 0.005
   from tramos
 ),
 x_f2(entidad, o) as (
@@ -371,6 +393,24 @@ from x_d4 x
 union all
 select '14.' || x.entidad, '   D4 ' || x.entidad, coalesce(x.e::text, 'nulo'), coalesce(x.o::text, 'nulo'), false
 from x_d4 x where x.e is distinct from x.o
+union all
+select '14a', 'D5 Cobrado en inicial = Σ de la cuota 0 pagada (installments.amount_usd)',
+       count(*)::text || ' filas',
+       (count(*) filter (where coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null)))::text || ' cuadran',
+       coalesce(bool_and(coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null)), true)
+from x_d5 x
+union all
+select '14a.' || x.entidad, '   D5 ' || x.entidad, coalesce(round(x.e, 2)::text, 'nulo'), coalesce(round(x.o, 2)::text, 'nulo'), false
+from x_d5 x where not coalesce(coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null), false)
+union all
+select '14b', 'D6 Total a cobrar (cuotas 1 y 2) = Σ de las cuotas > 0 (installments.amount_usd)',
+       count(*)::text || ' filas',
+       (count(*) filter (where coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null)))::text || ' cuadran',
+       coalesce(bool_and(coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null)), true)
+from x_d6 x
+union all
+select '14b.' || x.entidad, '   D6 ' || x.entidad, coalesce(round(x.e, 2)::text, 'nulo'), coalesce(round(x.o, 2)::text, 'nulo'), false
+from x_d6 x where not coalesce(coalesce(abs(x.e - x.o) < 0.01, x.e is null and x.o is null), false)
 union all
 select '15', 'N1 Tantas noches y locales como admin_nights de la semana',
        count(*)::text || ' filas', (count(*) filter (where x.e is not distinct from x.o))::text || ' cuadran',

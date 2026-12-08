@@ -1,25 +1,20 @@
 import { formatUsd } from '@/components/ui'
-import { delta, textoDeDesglose } from '@/features/admin/metricas/formato'
+import { delta, textoDeDesglose, textoDeDesgloseCorto } from '@/features/admin/metricas/formato'
 import type { Delta } from '@/features/admin/metricas/formato'
 import { etiquetaDeSemana, tramoDeDias, tramoHastaElCorte } from '@/features/admin/metricas/semana/etiquetas'
 import type { CifrasDelTramo, RespuestaResumen, SemanaDeLaChispa } from './tipos'
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Las cinco cifras de Semana › Resumen, con las palabras de Javier:
+// Las seis cifras de Semana › Resumen:
 //
-//   Total facturado (sin comisión) + Comisión Helios + IVA = Total a cobrar
+//   Total financiado (sin comisión) · Comisión Helios + IVA · Total a cobrar (cuotas 1 y 2)
+//   Financiamientos · Pacientes que se financiaron · Cobrado en inicial
 //
-// (los nombres del vocabulario del super admin, AUDITORIA §2: «Total
-// facturado (sin comisión)» es el mismo número y el mismo nombre que la fila
-// «Total facturado» de Semana › Rendimiento, y «Usuarios que consumieron»,
-// el de su fila de usuarios).
-//   Consumos · Usuarios que consumieron
-//
-// Las tres primeras son un desglose que suma, no tres cifras sueltas: el
-// total a cobrar lleva la comisión dentro y por eso solo se enseña al lado de sus
-// dos sumandos (la regla de la comisión). Cada una va frente a la semana anterior
-// (hasta el mismo momento si la elegida está en curso) y con su chispa de
-// las ocho últimas semanas.
+// Cada total que lleva la comisión dentro (`Total a cobrar` y `Cobrado en
+// inicial`) muestra siempre sus dos partes (financiamiento + comisión), tanto
+// en el pie de la tarjeta como en el globo de su chispa. Cada cifra va frente
+// a la semana anterior (hasta el mismo momento si la elegida está en curso) y
+// con su chispa de las ocho últimas semanas.
 //
 // Aquí no hay aritmética nueva: los valores son los de la base. Solo se
 // eligen las palabras y los pies.
@@ -27,13 +22,13 @@ import type { CifrasDelTramo, RespuestaResumen, SemanaDeLaChispa } from './tipos
 // Puro: se prueba en `cifras.test.ts`.
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type IdCifraResumen = 'facturado' | 'fee' | 'total' | 'consumos' | 'usuarios'
+export type IdCifraResumen = 'facturado' | 'fee' | 'total' | 'consumos' | 'usuarios' | 'inicial'
 
-/** Los tres sumandos del desglose, en su orden: facturado + comisión = total. */
-export const CIFRAS_DEL_DESGLOSE = ['facturado', 'fee', 'total'] as const satisfies ReadonlyArray<IdCifraResumen>
+/** Primera fila: lo financiado, la Comisión Helios + IVA y el total a cobrar (cuotas 1 y 2). */
+export const CIFRAS_DE_ARRIBA = ['facturado', 'fee', 'total'] as const satisfies ReadonlyArray<IdCifraResumen>
 
-/** Las dos que cuentan: consumos y gente. */
-export const CIFRAS_QUE_CUENTAN = ['consumos', 'usuarios'] as const satisfies ReadonlyArray<IdCifraResumen>
+/** Segunda fila: financiamientos, pacientes y lo ya cobrado en inicial. */
+export const CIFRAS_DE_ABAJO = ['consumos', 'usuarios', 'inicial'] as const satisfies ReadonlyArray<IdCifraResumen>
 
 /**
  * El título de cada tarjeta. Lo que es consumo dice si lleva la comisión, y la comisión
@@ -42,22 +37,24 @@ export const CIFRAS_QUE_CUENTAN = ['consumos', 'usuarios'] as const satisfies Re
 export const TITULOS_DEL_RESUMEN: Record<IdCifraResumen, string> = {
   facturado: 'Total financiado (sin comisión)',
   fee: 'Comisión Helios + IVA',
-  // El desglose está a su izquierda, con sus signos: «+» y «=».
   total: 'Total a cobrar',
   consumos: 'Financiamientos',
   usuarios: 'Pacientes que se financiaron',
+  inicial: 'Cobrado en inicial',
 }
 
 /** Qué es cada cifra, en el `InfoDot` de su título. */
 export const AYUDAS_DEL_RESUMEN: Record<IdCifraResumen, string> = {
   facturado:
     'Sin la Comisión Helios: lo que se financió en las clínicas en la semana (la en curso, hasta ahora), por día operativo. Solo financiamientos confirmados y sin los de prueba.',
-  fee: 'La Comisión Helios de esos financiamientos, con su IVA dentro: el total a cobrar menos el total financiado. El pie lo parte en la Comisión Helios sin IVA (el ingreso de Helios) y el IVA, que no es de Helios.',
+  fee: 'La Comisión Helios de esos financiamientos, con su IVA dentro. El pie lo parte en la Comisión Helios sin IVA (el ingreso de Helios) y el IVA, que no es de Helios.',
   total:
-    'Lo que los pacientes pagan, en la inicial y sus dos cuotas (las órdenes de antes del 2026-11-12, solo en dos cuotas), por los financiamientos de la semana: el total financiado (sin comisión) más la Comisión Helios y su IVA. Siempre con sus dos partes a la vista.',
+    'Lo que falta por cobrar en las cuotas 1 y 2 (sin la inicial) de los financiamientos de la semana: su parte financiada más su Comisión Helios + IVA.',
   consumos: 'Financiamientos confirmados de la semana, sin los de prueba.',
   usuarios:
     'Los pacientes distintos con cuota en los financiamientos de la semana. Quien vino dos días o a dos clínicas cuenta una vez. El pie: cuántos se financiaban por primera vez en alguna clínica (o en la elegida).',
+  inicial:
+    'Lo ya cobrado en la inicial (cuota 0) al activarse los financiamientos de la semana, con su parte financiada y su Comisión Helios + IVA. Sumado al Total a cobrar da el total de los financiamientos.',
 }
 
 export type ChispaDeCifra = {
@@ -95,11 +92,18 @@ function etiquetaDe(s: SemanaDeLaChispa): string {
 }
 
 /**
- * La semana de una barra del total a cobrar, con sus dos partes: en el
- * globo, lo que se cobra nunca sale sin decir de qué está hecho.
+ * La semana de una barra con comisión dentro (total a cobrar o inicial),
+ * con sus dos partes: en el globo, lo que se cobra nunca sale sin decir de qué
+ * está hecho.
  */
-export function etiquetaConDesglose(s: SemanaDeLaChispa): string {
-  return `${etiquetaDe(s)} (${textoDeDesglose(s).replace('Financiamiento', 'financiamiento')})`
+export function etiquetaConDesglose(
+  s: SemanaDeLaChispa,
+  partes: { financedUsd: number; feeUsd: number } = {
+    financedUsd: s.aCobrarFinancedUsd,
+    feeUsd: s.aCobrarFeeUsd,
+  },
+): string {
+  return `${etiquetaDe(s)} (${textoDeDesglose(partes).replace('Financiamiento', 'financiamiento')})`
 }
 
 /** «7 días · 3 clínicas»: en cuántos días y clínicas se repartió lo financiado. */
@@ -152,7 +156,7 @@ export function lineaDeLaComparacion(r: Pick<RespuestaResumen, 'semana' | 'dias'
   return `Cada cifra se compara con la semana anterior entera, ${tramoDeDias(r.anterior.desde, r.anterior.hasta)}.`
 }
 
-/** Las cinco cifras: primero las tres del desglose y luego las dos que cuentan. */
+/** Las seis cifras: tres arriba y tres abajo. */
 export function cifrasDelResumen(r: RespuestaResumen): CifraDelResumen[] {
   const c = r.cifras
   const antes = r.comparacion
@@ -170,7 +174,7 @@ export function cifrasDelResumen(r: RespuestaResumen): CifraDelResumen[] {
       id,
       titulo,
       valor: formato(valorDe(c)),
-      // Más es mejor en las cinco: más consumo, más gente. Ninguna es un riesgo.
+      // Más es mejor en las seis: más consumo, más cobro inicial, más gente. Ninguna es un riesgo.
       delta: delta(valorDe(c), valorDe(antes), { tipo: 'relativo', arribaEsBueno: true }),
       pie,
       info: AYUDAS_DEL_RESUMEN[id],
@@ -187,8 +191,25 @@ export function cifrasDelResumen(r: RespuestaResumen): CifraDelResumen[] {
   return [
     cifra('facturado', (t) => t.financedUsd, formatUsd, repartoDeLaSemana(r)),
     cifra('fee', (t) => t.feeUsd, formatUsd, partesDelFee(c)),
-    cifra('total', (t) => t.payableUsd, formatUsd, undefined, r.semanas.map(etiquetaConDesglose)),
+    cifra(
+      'total',
+      (t) => t.aCobrarPayableUsd,
+      formatUsd,
+      textoDeDesgloseCorto({ financedUsd: c.aCobrarFinancedUsd, feeUsd: c.aCobrarFeeUsd }),
+      r.semanas.map((s) =>
+        etiquetaConDesglose(s, { financedUsd: s.aCobrarFinancedUsd, feeUsd: s.aCobrarFeeUsd }),
+      ),
+    ),
     cifra('consumos', (t) => t.consumos, escribirNumero, pieDeConsumos(c)),
     cifra('usuarios', (t) => t.personas, escribirNumero, nuevosEnElLocal(c.nuevas, r.local !== null)),
+    cifra(
+      'inicial',
+      (t) => t.inicialPayableUsd,
+      formatUsd,
+      textoDeDesgloseCorto({ financedUsd: c.inicialFinancedUsd, feeUsd: c.inicialFeeUsd }),
+      r.semanas.map((s) =>
+        etiquetaConDesglose(s, { financedUsd: s.inicialFinancedUsd, feeUsd: s.inicialFeeUsd }),
+      ),
+    ),
   ]
 }
