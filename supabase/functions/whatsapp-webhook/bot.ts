@@ -197,8 +197,8 @@ function llevaInicial(o: Record<string, unknown>): boolean {
 /** Lo que hace el paciente tras recibir la orden, con inicial o sin ella. */
 function loQueHaceElPaciente(inicial: boolean, plazo: string): string {
   return inicial
-    ? `responderá «Sí», enviará una foto de su cédula si se la pedimos y pagará la inicial en las ${plazo} siguientes`
-    : 'responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula'
+    ? `responderá «Sí», verificará su identidad si se lo pedimos y pagará la inicial en las ${plazo} siguientes`
+    : 'responderá «Sí» y, si se lo pedimos, verificará su identidad'
 }
 
 /** Cuándo queda activa una orden con inicial y qué se le avisa al médico. */
@@ -734,7 +734,7 @@ export async function atenderAlPersonal({
     } else if (f.status === 'pending') {
       await enviar(
         `Listo. Orden #${f.order_number} enviada. Le escribimos a ${quien}` +
-          `${conf.telefono_enmascarado ? ` al ${conf.telefono_enmascarado}` : ''} para que lo confirme: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.\n` +
+          `${conf.telefono_enmascarado ? ` al ${conf.telefono_enmascarado}` : ''} para que lo confirme: responderá «Sí» y, si se lo pedimos, verificará su identidad.\n` +
           `Tiene hasta las ${horaCaracas(String(f.expires_at ?? ''))}. Te aviso aquí cuando responda.`,
         MENU,
       )
@@ -867,7 +867,7 @@ export async function atenderAlPersonal({
         (conInicial
           ? `Al confirmar, le llega un WhatsApp al paciente y tiene 2 horas para aceptarlo: ${loQueHaceElPaciente(true, plazo)}. ` +
             ACTIVA_CON_LA_INICIAL
-          : 'Al confirmar, le llega un WhatsApp al paciente y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.'),
+          : 'Al confirmar, le llega un WhatsApp al paciente y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, verificará su identidad.'),
       RESUMEN,
     )
     return { paso: 'resumen' }

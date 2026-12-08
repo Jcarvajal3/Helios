@@ -450,3 +450,13 @@ verify_jwt = true
 # `admin_purchase_sim_autorizar` (solo `is_platform_admin`, con el segundo factor).
 [functions.compras-simulador]
 verify_jwt = true
+
+# El webhook de Didit lo llama Didit sin JWT de Supabase: se protege con su
+# firma V2 (x-signature-v2 + x-timestamp, secreto DIDIT_WEBHOOK_SECRET).
+[functions.didit-webhook]
+verify_jwt = false
+
+# La página pública `/verificacion` consulta aquí al volver de Didit; sin JWT
+# porque el paciente no tiene cuenta, limitada por sesión en `helios_kyc_claim_sync`.
+[functions.didit-sync]
+verify_jwt = false

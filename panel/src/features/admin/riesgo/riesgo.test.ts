@@ -571,5 +571,136 @@ console.log('── La inicial atascada (2026-11-12) ─────────
   comprueba(TIPOS.inicial_atascada.parametro === 'alert_down_payment_stuck_hours', 'su umbral es un parámetro')
 }
 
+console.log('\n── Verificación de identidad con Didit ──────────────────────')
+{
+  const a = leerAlertas({
+    counts: {
+      kyc_en_revision: { total: 2, unreviewed: 2, unreviewed_high: 0 },
+      kyc_cedula_no_coincide: { total: 1, unreviewed: 1, unreviewed_high: 1 },
+    },
+    rows: [
+      {
+        alert_key: 'kyc_en_revision:u1:k1',
+        kind: 'kyc_en_revision',
+        severity: 'media',
+        subject_type: 'paciente',
+        subject_id: 'u1',
+        subject_name: 'Ana Pérez',
+        detail: {
+          verification_id: 'k1',
+          status: 'en_revision',
+          reason: 'en_revision_didit',
+          didit_status: 'In Review',
+          extracted_document: 'V20000201',
+          extracted_name: 'ANA MARIA PEREZ',
+          document: 'V20000201',
+          warnings: ['LOW_LIGHT', 'GLARE'],
+          charge_id: 'c-kyc-1',
+          order_number: 7101,
+          merchant_name: 'Dra. Ana Lara',
+        },
+      },
+      {
+        alert_key: 'kyc_en_revision:u2:k2',
+        kind: 'kyc_en_revision',
+        severity: 'media',
+        subject_type: 'paciente',
+        subject_id: 'u2',
+        subject_name: 'Luis Gómez',
+        detail: {
+          verification_id: 'k2',
+          status: 'en_revision',
+          reason: 'nombre_no_coincide',
+          extracted_document: 'V18111222',
+          extracted_name: 'LUIS ALBERTO GOMEZ',
+          order_number: 7102,
+          warnings: [],
+        },
+      },
+      {
+        alert_key: 'kyc_cedula_no_coincide:u3:k3',
+        kind: 'kyc_cedula_no_coincide',
+        severity: 'alta',
+        subject_type: 'paciente',
+        subject_id: 'u3',
+        subject_name: 'Carlos Ruiz',
+        detail: {
+          verification_id: 'k3',
+          status: 'rechazado',
+          reason: 'cedula_distinta',
+          didit_status: 'Approved',
+          extracted_document: 'V99999999',
+          extracted_name: 'OTRA PERSONA',
+          document: 'V19000100',
+          warnings: [],
+          charge_id: 'c-kyc-3',
+          order_number: 7103,
+          merchant_name: 'Dra. Ana Lara',
+        },
+      },
+      {
+        alert_key: 'kyc_cedula_no_coincide:u4:k4',
+        kind: 'kyc_cedula_no_coincide',
+        severity: 'alta',
+        subject_type: 'paciente',
+        subject_id: 'u4',
+        detail: {},
+      },
+    ],
+  })
+
+  comprueba(a.filas.length === 4, 'lee todas las alertas nuevas de Didit', String(a.filas.length))
+  const [revDidit, revNombre, cedDistinta, cedVacia] = a.filas
+  comprueba(
+    revDidit.gravedad === 'media' && revDidit.personaId === 'u1',
+    'kyc_en_revision es media y enlaza al paciente',
+  )
+  comprueba(
+    describirAlerta(revDidit.detalle) ===
+      'Didit dejó la verificación (orden #7101) en revisión, pero la orden avanzó sin espera: se lee «V20000201 · ANA MARIA PEREZ» (avisos: LOW_LIGHT, GLARE).',
+    'kyc_en_revision describe orden, leído y avisos',
+    describirAlerta(revDidit.detalle),
+  )
+  comprueba(
+    describirAlerta(revNombre.detalle).includes('El nombre leído en la verificación (orden #7102) no coincide'),
+    'kyc_en_revision distingue nombre_no_coincide',
+    describirAlerta(revNombre.detalle),
+  )
+  comprueba(
+    JSON.stringify(ordenDeLaAlerta(revDidit)) === JSON.stringify({ id: 'c-kyc-1', numero: 7101 }),
+    'kyc_en_revision enlaza la orden',
+  )
+
+  comprueba(
+    cedDistinta.gravedad === 'alta' && cedDistinta.personaId === 'u3',
+    'kyc_cedula_no_coincide es alta y enlaza al paciente',
+  )
+  comprueba(
+    describirAlerta(cedDistinta.detalle) ===
+      'Intentó verificarse en la orden #7103 con la cédula V99999999 (registrada: V19000100): la confirmación se bloqueó.',
+    'kyc_cedula_no_coincide describe orden, leída y registrada',
+    describirAlerta(cedDistinta.detalle),
+  )
+  comprueba(
+    !describirAlerta(cedVacia.detalle).includes('undefined'),
+    'kyc_cedula_no_coincide sin detalle no inventa campos',
+    describirAlerta(cedVacia.detalle),
+  )
+  comprueba(
+    JSON.stringify(ordenDeLaAlerta(cedDistinta)) === JSON.stringify({ id: 'c-kyc-3', numero: 7103 }),
+    'kyc_cedula_no_coincide enlaza la orden',
+  )
+  comprueba(
+    a.recuentos.kyc_en_revision.pendientes === 2 &&
+      a.recuentos.kyc_cedula_no_coincide.pendientesAltas === 1,
+    'recuentos de los tipos nuevos de Didit',
+  )
+  comprueba(
+    TIPOS.kyc_en_revision.rotulo === 'Verificación en revisión (Didit)' &&
+      TIPOS.kyc_cedula_no_coincide.rotulo === 'Cédula distinta en verificación',
+    'rótulos de TIPOS',
+  )
+}
+
 console.log(fallos === 0 ? '\nTODO BIEN' : `\n${fallos} FALLOS`)
 process.exit(fallos === 0 ? 0 : 1)

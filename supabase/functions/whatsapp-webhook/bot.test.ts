@@ -130,7 +130,7 @@ async function main() {
     comprueba(!/\b0\. |cuota 0|0\.ª/.test(t), 'la inicial no sale como «0.»', t)
     comprueba(
       t.includes(
-        'tiene 2 horas para aceptarlo: responderá «Sí», enviará una foto de su cédula si se la pedimos y pagará la inicial en las 2 horas siguientes. ' +
+        'tiene 2 horas para aceptarlo: responderá «Sí», verificará su identidad si se lo pedimos y pagará la inicial en las 2 horas siguientes. ' +
           'La orden queda activa cuando se aprueba la inicial y te aviso aquí; si no la paga a tiempo, se anula y también te aviso.',
       ),
       'qué hace el paciente y cuándo queda activa',
@@ -189,7 +189,7 @@ async function main() {
       t,
     )
     comprueba(
-      t.endsWith('tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.'),
+      t.endsWith('tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, verificará su identidad.'),
       'la explicación de siempre',
       t,
     )
@@ -219,7 +219,7 @@ async function main() {
     comprueba(
       t ===
         'Listo. Orden #6261 enviada. Le escribimos a Luis Pérez al 0414-***4567 para que la acepte: ' +
-          'responderá «Sí», enviará una foto de su cédula si se la pedimos y pagará la inicial en las 2 horas siguientes.\n' +
+          'responderá «Sí», verificará su identidad si se lo pedimos y pagará la inicial en las 2 horas siguientes.\n' +
           'Tiene hasta las 16:30 para responder. ' +
           'La orden queda activa cuando se aprueba la inicial y te aviso aquí; si no la paga a tiempo, se anula y también te aviso.',
       'con inicial: el plazo y cuándo le avisamos',
@@ -326,7 +326,7 @@ async function main() {
     })
     comprueba(
       r.textos[0] ===
-        'Listo, le reenviamos la pregunta al paciente de la orden #6100. Tiene 2 horas para confirmarla: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.',
+        'Listo, le reenviamos la pregunta al paciente de la orden #6100. Tiene 2 horas para confirmarla: responderá «Sí» y, si se lo pedimos, verificará su identidad.',
       'una pendiente sin inicial: como antes',
       r.textos[0],
     )

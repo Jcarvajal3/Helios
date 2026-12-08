@@ -29,6 +29,8 @@ export type TipoAlerta =
   | 'consultas_de_cedula_excesivas'
   | 'cedula_no_coincide'
   | 'inicial_atascada'
+  | 'kyc_en_revision'
+  | 'kyc_cedula_no_coincide'
 
 export type Gravedad = 'alta' | 'media'
 export const GRAVEDADES: readonly Gravedad[] = ['alta', 'media']
@@ -156,6 +158,20 @@ export const TIPOS: Record<
     gravedad: 'alta',
     sujeto: 'paciente',
     parametro: 'alert_down_payment_stuck_hours',
+  },
+  kyc_en_revision: {
+    rotulo: 'Verificación en revisión (Didit)',
+    descripcion:
+      'Didit dejó la verificación de identidad en revisión o el nombre leído difiere del registrado. La orden avanzó sin espera: conviene revisarla en la ficha del paciente.',
+    gravedad: 'media',
+    sujeto: 'paciente',
+  },
+  kyc_cedula_no_coincide: {
+    rotulo: 'Cédula distinta en verificación',
+    descripcion:
+      'El paciente intentó verificarse en Didit con una cédula distinta a la registrada. La confirmación quedó bloqueada.',
+    gravedad: 'alta',
+    sujeto: 'paciente',
   },
 }
 
@@ -456,6 +472,36 @@ function describirAlertaNueva(tipo: TipoAlerta, d: Record<string, unknown>): str
       const cuanto = horas !== null ? ` lleva ${Math.floor(horas)} ${Math.floor(horas) === 1 ? 'hora' : 'horas'} pasada de plazo` : ' sigue pasada de plazo'
       const clinica = t('merchant_name')
       return `${laOrden}${clinica ? ` de ${clinica}` : ''}${cuanto} esperando la inicial${desde}: un pago sin resolver la sostiene. Apruébalo o recházalo.`
+    }
+    case 'kyc_en_revision': {
+      const orden = n('order_number')
+      const conOrden = orden !== null ? ` (orden #${orden})` : ''
+      const leido = [t('extracted_document'), t('extracted_name')].filter(Boolean).join(' · ')
+      const avisos = comoLista(d.warnings)
+        .map((w) => (typeof w === 'string' ? w.trim() : ''))
+        .filter(Boolean)
+        .slice(0, 3)
+      const motivo =
+        t('reason') === 'nombre_no_coincide'
+          ? `El nombre leído en la verificación${conOrden} no coincide con el registrado, pero la orden avanzó sin espera`
+          : `Didit dejó la verificación${conOrden} en revisión, pero la orden avanzó sin espera`
+      return `${motivo}${leido ? `: se lee «${leido}»` : ''}${avisos.length > 0 ? ` (avisos: ${avisos.join(', ')})` : ''}.`
+    }
+    case 'kyc_cedula_no_coincide': {
+      const orden = n('order_number')
+      const conOrden = orden !== null ? ` en la orden #${orden}` : ''
+      const leida = t('extracted_document')
+      const suya = t('document')
+      if (leida && suya) {
+        return `Intentó verificarse${conOrden} con la cédula ${leida} (registrada: ${suya}): la confirmación se bloqueó.`
+      }
+      if (leida) {
+        return `Intentó verificarse${conOrden} con la cédula ${leida}, distinta a la registrada: la confirmación se bloqueó.`
+      }
+      if (suya) {
+        return `Intentó verificarse${conOrden} con una cédula distinta a la registrada (${suya}): la confirmación se bloqueó.`
+      }
+      return `Intentó verificarse${conOrden} con una cédula distinta a la registrada: la confirmación se bloqueó.`
     }
     default:
       return TIPOS[tipo].descripcion

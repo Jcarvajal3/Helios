@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 
 import { llamarRpc } from '@/features/admin/metricas/consulta'
-import { comoFila, comoLista, texto } from '@/lib/json'
+import { comoFila, comoLista, textoONulo } from '@/lib/json'
 import { supabase } from '@/lib/supabase'
 import { leerFotoDeCedula } from './cedula'
 import { leerCambioPropuesto } from './datos'
@@ -64,13 +64,26 @@ export function consultaFotoDeCedula(userId: string) {
 }
 
 /**
- * Abre la foto: la base deja `patient.id_photo_viewed` en la bitácora y da su
- * ruta en el bucket privado `patient-ids`, que aquí se firma por diez
- * minutos (el bucket solo deja leer al equipo de Helios).
+ * Abre la imagen de verificación (cédula o selfie): la base deja
+ * `patient.id_photo_viewed` en la bitácora y da sus rutas en el bucket
+ * privado `patient-ids`, que aquí se firma por diez minutos (el bucket solo
+ * deja leer al equipo de Helios).
  */
-export async function enlaceDeLaFotoDeCedula(userId: string): Promise<string> {
+export async function enlaceDeLaFotoDeCedula(
+  userId: string,
+  tipo: 'cedula' | 'selfie' = 'cedula',
+): Promise<string> {
   const r = comoFila(await llamarRpc<unknown>('admin_open_patient_id_photo', { p_user: userId }))
-  const { data, error } = await supabase.storage.from(texto(r.bucket)).createSignedUrl(texto(r.path), 600)
+  const ruta = tipo === 'selfie' ? textoONulo(r.selfie_path) : textoONulo(r.path)
+  if (!ruta) {
+    throw new Error(
+      tipo === 'selfie'
+        ? 'Este paciente no tiene selfie guardada.'
+        : 'Este paciente no tiene foto de cédula guardada.',
+    )
+  }
+  const bucket = textoONulo(r.bucket) ?? 'patient-ids'
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(ruta, 600)
   if (error) throw error
   return data.signedUrl
 }

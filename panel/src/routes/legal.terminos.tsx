@@ -62,7 +62,8 @@ function Terminos() {
               El médico o el centro registra la consulta. Recibes un WhatsApp con
               el monto, la Comisión Helios, la inicial y tus dos cuotas con sus
               fechas, y el pago en cuotas solo existe si lo confirmas: respondiendo
-              «Sí» y, cuando te lo pidamos, enviando una foto de tu cédula.
+              «Sí» y, cuando te lo pidamos, completando la verificación de tu
+              identidad.
             </li>
             <li>
               Al confirmar, pagas la inicial ese mismo día. Tu pago en cuotas
@@ -73,10 +74,12 @@ function Terminos() {
               datos) dentro de ese plazo: si su aprobación tarda, esperamos.
             </li>
             <li>
-              Si aún no la tenemos, te pedimos por WhatsApp una foto de tu
-              cédula, y al enviarla confirmas tu pago en cuotas. La guardamos para
-              identificarte y para gestionar el cobro de tus cuotas. Solo la ve el
-              equipo de Helios: ningún médico ni centro tiene acceso a ella.
+              En tu primer pago en cuotas (y si aún no tenemos tu verificación),
+              te enviamos por WhatsApp un enlace seguro para verificar tu
+              identidad con tu cédula y una selfie, y al completarlo confirmas
+              tu pago en cuotas. Guardamos esa verificación y sus imágenes para
+              identificarte y gestionar el cobro de tus cuotas. Solo tiene
+              acceso el equipo de Helios: ningún médico ni centro las ve.
             </li>
             <li>
               Pagas el 50% del total el día de la consulta (la inicial) y el

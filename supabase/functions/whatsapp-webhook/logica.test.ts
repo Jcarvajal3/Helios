@@ -12,6 +12,7 @@ import {
   horaDelEstado,
   igualSeguro,
   normalizar,
+  reintentoKycDelBoton,
   varianteDelDirectorio,
 } from './logica.ts'
 
@@ -118,6 +119,19 @@ comprueba(decisionDelBoton(`confirmar:${ID}`)?.decision === 'si', 'confirmar es 
 comprueba(decisionDelBoton(`rechazar:${ID.toUpperCase()}`)?.chargeId === ID, 'el id va en minúsculas')
 comprueba(decisionDelBoton(`rechazar:${ID}`)?.decision === 'no', 'rechazar es no')
 comprueba(decisionDelBoton('confirmar:123') === null && decisionDelBoton(null) === null, 'un botón ajeno no decide')
+
+comprueba(reintentoKycDelBoton(`kyc_reintentar:${ID}`)?.chargeId === ID, 'kyc_reintentar devuelve el chargeId')
+comprueba(
+  reintentoKycDelBoton(`  KYC_REINTENTAR:${ID.toUpperCase()}  `)?.chargeId === ID,
+  'kyc_reintentar es insensible a mayúsculas y devuelve minúsculas',
+)
+comprueba(
+  reintentoKycDelBoton('kyc_reintentar:123') === null &&
+    reintentoKycDelBoton(`confirmar:${ID}`) === null &&
+    reintentoKycDelBoton('') === null &&
+    reintentoKycDelBoton(null) === null,
+  'kyc_reintentar rechaza botones inválidos o ajenos',
+)
 
 for (const si of ['Sí', 'si', 'SI', 'sí!', ' Sí, acepto ', 'Acepto', 'si acepto 👍']) {
   comprueba(decisionDelTexto(si) === 'si', `«${si}» es sí`)

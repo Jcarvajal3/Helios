@@ -48,11 +48,12 @@ function Privacidad() {
             gestionarlo y cobrarlo, y no se comparten con otros centros.
           </P>
           <P>
-            Cuando te la pedimos para confirmar un pago en cuotas, guardamos la
-            foto de tu cédula que envías por WhatsApp. La usamos solo para
-            identificarte y para gestionar el cobro de tus cuotas. Se guarda en
-            un archivo privado al que solo accede el equipo de Helios y no se
-            comparte con ningún médico ni centro.
+            En tu primer pago en cuotas te pedimos verificar tu identidad con tu
+            cédula y una selfie a través de un enlace seguro que te enviamos por
+            WhatsApp. Guardamos esos datos y las imágenes solo para
+            identificarte y gestionar el cobro de tus cuotas, en un archivo
+            privado al que únicamente accede el equipo de Helios: ningún médico
+            ni centro tiene acceso a ellos.
           </P>
         </Card>
 

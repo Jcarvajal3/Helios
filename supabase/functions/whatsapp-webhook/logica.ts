@@ -142,12 +142,20 @@ export type Decision = { chargeId: string; decision: 'si' | 'no' }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const BOTON = new RegExp(`^(confirmar|rechazar):(${UUID})$`, 'i')
+const BOTON_REINTENTO_KYC = new RegExp(`^kyc_reintentar:(${UUID})$`, 'i')
 
 /** El botón de la pregunta al paciente: `confirmar:<id>` o `rechazar:<id>`. */
 export function decisionDelBoton(id: string | null | undefined): Decision | null {
   const m = BOTON.exec((id ?? '').trim())
   if (!m) return null
   return { chargeId: m[2].toLowerCase(), decision: m[1].toLowerCase() === 'confirmar' ? 'si' : 'no' }
+}
+
+/** El botón de reintento de verificación Didit: `kyc_reintentar:<charge_id>`. */
+export function reintentoKycDelBoton(id: string | null | undefined): { chargeId: string } | null {
+  const m = BOTON_REINTENTO_KYC.exec((id ?? '').trim())
+  if (!m) return null
+  return { chargeId: m[1].toLowerCase() }
 }
 
 /** Minúsculas, sin acentos, sin signos ni emojis, con un espacio entre palabras. */

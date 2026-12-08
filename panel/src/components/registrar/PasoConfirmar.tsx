@@ -229,10 +229,10 @@ export function PasoConfirmar({
           <p className="type-panel-body text-on-surface">
             {conInicial
               ? conConfirmacion
-                ? `Léele al paciente su inicial de hoy y las fechas y los montos de sus cuotas. Al enviar, le llega un WhatsApp con este resumen y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula. Después tiene ${plazoInicial} para pagar la inicial: la orden queda activa cuando la paga y, si no la paga, se anula sola.`
+                ? `Léele al paciente su inicial de hoy y las fechas y los montos de sus cuotas. Al enviar, le llega un WhatsApp con este resumen y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, verificará su identidad. Después tiene ${plazoInicial} para pagar la inicial: la orden queda activa cuando la paga y, si no la paga, se anula sola.`
                 : `Léele al paciente su inicial de hoy y las fechas y los montos de sus cuotas. Si está de acuerdo, confirma: tendrá ${plazoInicial} para pagar la inicial; la orden queda activa cuando la paga y, si no la paga, se anula sola.`
               : conConfirmacion
-                ? 'Léele al paciente las fechas y los montos de sus cuotas. Al enviar, le llega un WhatsApp con este resumen y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula. Sin su confirmación no hay pago en cuotas.'
+                ? 'Léele al paciente las fechas y los montos de sus cuotas. Al enviar, le llega un WhatsApp con este resumen y tiene 2 horas para confirmarlo: responderá «Sí» y, si se lo pedimos, verificará su identidad. Sin su confirmación no hay pago en cuotas.'
                 : 'Léele al paciente las fechas y los montos de sus cuotas. Si está de acuerdo, confirma.'}
           </p>
 

@@ -29,7 +29,7 @@ import {
   consultaFotoDeCedula,
   enlaceDeLaFotoDeCedula,
 } from '@/features/admin/pacientes/api'
-import { insigniaDeLaRevision } from '@/features/admin/pacientes/cedula'
+import { insigniaDeKyc, insigniaDeLaRevision, insigniaDeSemaforo } from '@/features/admin/pacientes/cedula'
 import {
   NOMBRE_DEL_CAMPO,
   SEXO,
@@ -166,42 +166,114 @@ export function PestanaDatos({ user, onDone }: { user: UserDetail; onDone: () =>
 }
 
 /**
- * La foto de la cédula con la que confirmó su pago en cuotas (docs/00
- * §15.11). Solo el equipo de Helios: abrirla queda en la bitácora y el enlace
- * dura diez minutos. Lo que leyó el lector no deshace nada: si no cuadra,
- * sale también en Alertas.
+ * Verificación de identidad del paciente (Didit en pacientes nuevos; foto de
+ * cédula por WhatsApp en los anteriores). Solo el equipo de Helios: abrir
+ * cualquier imagen queda en la bitácora y el enlace dura diez minutos.
  */
 function FotoDeLaCedula({ userId }: { userId: string }) {
   const avisar = useToast()
   const client = useQueryClient()
   const foto = useQuery(consultaFotoDeCedula(userId))
   const abrir = useMutation({
-    mutationFn: () => enlaceDeLaFotoDeCedula(userId),
+    mutationFn: (tipo: 'cedula' | 'selfie') => enlaceDeLaFotoDeCedula(userId, tipo),
     onSuccess: (url) => {
       window.open(url, '_blank', 'noopener,noreferrer')
       void client.invalidateQueries({ queryKey: ['admin-audit'] })
     },
-    onError: () => avisar('No se pudo abrir la foto de la cédula'),
+    onError: (_err, tipo) =>
+      avisar(
+        tipo === 'selfie'
+          ? 'No se pudo abrir la selfie del paciente'
+          : 'No se pudo abrir la foto de la cédula',
+      ),
   })
   const f = foto.data
+  const kyc = f?.kyc ?? null
   const ultima = f?.ultima ?? null
+  const insigniaKyc = kyc ? insigniaDeKyc(kyc.estado, kyc.motivo) : null
+  const semaforoFacial = kyc ? insigniaDeSemaforo(kyc.cotejoFacial) : null
+  const semaforoVida = kyc ? insigniaDeSemaforo(kyc.pruebaDeVida) : null
+  const fechaKyc = kyc ? (kyc.resueltaEl ?? kyc.creadaEl) : null
   const insignia = ultima ? insigniaDeLaRevision(ultima.revision, ultima.motivo) : null
 
   return (
     <Seccion
-      titulo="Foto de la cédula"
-      info="La envía por WhatsApp para confirmar su primer pago en cuotas (y el de quien aún no la tenía). El lector compara el número y el nombre con los de arriba; si no cuadran, lo avisa en Alertas. Solo la ve el equipo de Helios: abrirla queda en la bitácora."
+      titulo="Verificación de identidad"
+      info="Los pacientes nuevos verifican su identidad con Didit (cédula y prueba facial) al confirmar su primer pago en cuotas; los anteriores conservan su foto de cédula si la enviaron. Solo la ve el equipo de Helios: abrir cualquier imagen queda en la bitácora."
     >
       <Card>
         {foto.isError ? (
           <NoSePudoLeer onReintentar={() => void foto.refetch()} />
         ) : foto.isPending ? (
           <p className="type-panel-body text-on-surface-variant">Leyendo…</p>
-        ) : !ultima ? (
-          <p className="type-panel-body text-on-surface-variant">
-            Aún no la ha enviado: se le pide al tocar «Sí» en su próxima orden.
-          </p>
-        ) : (
+        ) : kyc ? (
+          <div className="flex flex-col gap-4">
+            <Datos>
+              <Dato rotulo="Estado">
+                {insigniaKyc && (
+                  <Badge tone={insigniaKyc.tono} icono={insigniaKyc.tono !== 'neutral'}>
+                    {insigniaKyc.texto}
+                  </Badge>
+                )}
+              </Dato>
+              <Dato rotulo="Fecha">
+                {fechaKyc ? formatDateTime(fechaKyc) : '—'}
+                {kyc.orden !== null ? ` · orden #${kyc.orden}` : ''}
+              </Dato>
+              <Dato rotulo="Cotejo facial">
+                {semaforoFacial && (
+                  <Badge tone={semaforoFacial.tono} icono={semaforoFacial.tono !== 'neutral'}>
+                    {semaforoFacial.texto}
+                  </Badge>
+                )}
+              </Dato>
+              <Dato rotulo="Prueba de vida">
+                {semaforoVida && (
+                  <Badge tone={semaforoVida.tono} icono={semaforoVida.tono !== 'neutral'}>
+                    {semaforoVida.texto}
+                  </Badge>
+                )}
+              </Dato>
+              <Dato rotulo="Lo que leyó Didit">
+                {[kyc.documentoLeido, kyc.nombreLeido].filter(Boolean).join(' · ') || '—'}
+              </Dato>
+            </Datos>
+            {kyc.advertencias.length > 0 && (
+              <div>
+                <p className="mb-1 type-panel-label text-on-surface-variant">Advertencias</p>
+                <ul className="list-disc pl-5 type-panel-body text-on-surface-variant">
+                  {kyc.advertencias.map((aviso, i) => (
+                    <li key={`${i}-${aviso}`}>{aviso}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {(kyc.tieneCedula || kyc.tieneSelfie) && (
+              <div className="flex flex-wrap gap-3">
+                {kyc.tieneCedula && (
+                  <Button
+                    size="sm"
+                    variant="tonal"
+                    disabled={abrir.isPending}
+                    onClick={() => abrir.mutate('cedula')}
+                  >
+                    {abrir.isPending && abrir.variables === 'cedula' ? 'Abriendo…' : 'Ver cédula'}
+                  </Button>
+                )}
+                {kyc.tieneSelfie && (
+                  <Button
+                    size="sm"
+                    variant="tonal"
+                    disabled={abrir.isPending}
+                    onClick={() => abrir.mutate('selfie')}
+                  >
+                    {abrir.isPending && abrir.variables === 'selfie' ? 'Abriendo…' : 'Ver selfie'}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : ultima ? (
           <div className="flex flex-col gap-4">
             <Datos>
               <Dato rotulo="Recibida">
@@ -228,12 +300,23 @@ function FotoDeLaCedula({ userId }: { userId: string }) {
             )}
             {ultima.guardada && (
               <div>
-                <Button size="sm" variant="tonal" disabled={abrir.isPending} onClick={() => abrir.mutate()}>
-                  {abrir.isPending ? 'Abriendo…' : 'Ver la foto'}
+                <Button
+                  size="sm"
+                  variant="tonal"
+                  disabled={abrir.isPending}
+                  onClick={() => abrir.mutate('cedula')}
+                >
+                  {abrir.isPending && abrir.variables === 'cedula' ? 'Abriendo…' : 'Ver la foto'}
                 </Button>
               </div>
             )}
           </div>
+        ) : (
+          <p className="type-panel-body text-on-surface-variant">
+            {f?.kycRequerido === false
+              ? 'Paciente registrado antes de activar la verificación de identidad: no se le pide en sus órdenes.'
+              : 'Aún no ha completado la verificación: se le pedirá al tocar «Sí» en su próxima orden.'}
+          </p>
         )}
       </Card>
     </Seccion>

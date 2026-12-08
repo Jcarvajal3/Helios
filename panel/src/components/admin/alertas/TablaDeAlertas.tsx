@@ -35,6 +35,8 @@ const PESTANA_PACIENTE: Partial<
   cupo_al_limite_al_estrenar: 'consumos',
   cedula_no_coincide: 'datos',
   inicial_atascada: 'pagos',
+  kyc_en_revision: 'datos',
+  kyc_cedula_no_coincide: 'datos',
 }
 
 /**

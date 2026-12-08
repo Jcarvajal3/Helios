@@ -29,6 +29,7 @@ import { Route as QrRouteImport } from './routes/qr'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SoporteRouteImport } from './routes/soporte'
+import { Route as VerificacionRouteImport } from './routes/verificacion'
 import { Route as ComercioComisionesRouteImport } from './routes/_comercio/comisiones'
 import { Route as ComercioCuentaRouteImport } from './routes/_comercio/cuenta'
 import { Route as ComercioFinanciamientosRouteImport } from './routes/_comercio/financiamientos'
@@ -175,6 +176,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const SoporteRoute = SoporteRouteImport.update({
   id: '/soporte',
   path: '/soporte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificacionRoute = VerificacionRouteImport.update({
+  id: '/verificacion',
+  path: '/verificacion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComercioComisionesRoute = ComercioComisionesRouteImport.update({
@@ -440,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soporte': typeof SoporteRoute
+  '/verificacion': typeof VerificacionRoute
   '/comisiones': typeof ComercioComisionesRoute
   '/cuenta': typeof ComercioCuentaRoute
   '/financiamientos': typeof ComercioFinanciamientosRoute
@@ -507,6 +514,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soporte': typeof SoporteRoute
+  '/verificacion': typeof VerificacionRoute
   '/comisiones': typeof ComercioComisionesRoute
   '/cuenta': typeof ComercioCuentaRoute
   '/financiamientos': typeof ComercioFinanciamientosRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/soporte': typeof SoporteRoute
+  '/verificacion': typeof VerificacionRoute
   '/_comercio/comisiones': typeof ComercioComisionesRoute
   '/_comercio/cuenta': typeof ComercioCuentaRoute
   '/_comercio/financiamientos': typeof ComercioFinanciamientosRoute
@@ -649,6 +658,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/soporte'
+    | '/verificacion'
     | '/comisiones'
     | '/cuenta'
     | '/financiamientos'
@@ -716,6 +726,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/soporte'
+    | '/verificacion'
     | '/comisiones'
     | '/cuenta'
     | '/financiamientos'
@@ -786,6 +797,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/soporte'
+    | '/verificacion'
     | '/_comercio/comisiones'
     | '/_comercio/cuenta'
     | '/_comercio/financiamientos'
@@ -857,6 +869,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SoporteRoute: typeof SoporteRoute
+  VerificacionRoute: typeof VerificacionRoute
   ApiIndexnowRoute: typeof ApiIndexnowRoute
   DirectorioEspecialidadRoute: typeof DirectorioEspecialidadRoute
   LegalPrivacidadRoute: typeof LegalPrivacidadRoute
@@ -1004,6 +1017,13 @@ declare module '@tanstack/react-router' {
       path: '/soporte'
       fullPath: '/soporte'
       preLoaderRoute: typeof SoporteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verificacion': {
+      id: '/verificacion'
+      path: '/verificacion'
+      fullPath: '/verificacion'
+      preLoaderRoute: typeof VerificacionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_comercio/comisiones': {
@@ -1478,6 +1498,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SoporteRoute: SoporteRoute,
+  VerificacionRoute: VerificacionRoute,
   ApiIndexnowRoute: ApiIndexnowRoute,
   DirectorioEspecialidadRoute: DirectorioEspecialidadRoute,
   LegalPrivacidadRoute: LegalPrivacidadRoute,

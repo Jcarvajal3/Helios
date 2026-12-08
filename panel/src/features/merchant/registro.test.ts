@@ -512,8 +512,9 @@ comprueba(textoDelPlazo(120) === '2 h', 'plazo: 2 h', textoDelPlazo(120))
 comprueba(textoDelPlazo(5) === '5 min' && textoDelPlazo(0) === 'menos de 1 min', 'plazo corto')
 
 comprueba(
-  fraseDeLaEspera(pendiente.confirmation).startsWith('Le enviamos un WhatsApp al 0414-***-**67'),
-  'la frase de la espera nombra el teléfono',
+  fraseDeLaEspera(pendiente.confirmation).startsWith('Le enviamos un WhatsApp al 0414-***-**67') &&
+    fraseDeLaEspera(pendiente.confirmation).includes('verificará su identidad'),
+  'la frase de la espera nombra el teléfono y la verificación de identidad',
   fraseDeLaEspera(pendiente.confirmation),
 )
 comprueba(
@@ -521,7 +522,11 @@ comprueba(
     fraseDeLaEspera({ ...pendiente.confirmation, status: 'fallida' }).startsWith('No pudimos escribirle'),
   'si falló, lo dice',
 )
-comprueba(fraseDeLaEspera(null).startsWith('Enviando un WhatsApp al paciente'), 'sin datos, enviando')
+comprueba(
+  fraseDeLaEspera(null).startsWith('Enviando un WhatsApp al paciente') &&
+    fraseDeLaEspera(null).includes('verificará su identidad'),
+  'sin datos, enviando',
+)
 
 // ── La inicial del 50 % (2026-11-12, docs/07) ──────────────────────────────
 console.log('\n── la inicial del 50% ────────────────────────────────────────')

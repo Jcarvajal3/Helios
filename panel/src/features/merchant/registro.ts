@@ -632,9 +632,9 @@ export function fraseDeLaEspera(c: Confirmacion | null): string {
       return 'El paciente ya leyó el mensaje. Falta que lo confirme.'
     case 'entregada':
     case 'enviada':
-      return `Le enviamos un WhatsApp${a} con el resumen. Para aceptar, responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.`
+      return `Le enviamos un WhatsApp${a} con el resumen. Para aceptar, responderá «Sí» y, si se lo pedimos, verificará su identidad.`
     default:
-      return `Enviando un WhatsApp${a} con el resumen. Para aceptar, responderá «Sí» y, si se lo pedimos, enviará una foto de su cédula.`
+      return `Enviando un WhatsApp${a} con el resumen. Para aceptar, responderá «Sí» y, si se lo pedimos, verificará su identidad.`
   }
 }
 

@@ -98,36 +98,22 @@ begin
   on conflict (phone_e164) do update set last_inbound_at = now();
 
   -- =========================================================================
-  -- 1. Sin foto, el «Sí» pide la foto
+  -- 1. Retrocompatibilidad legacy (`id_photo_requested_at` y `kyc_required = false`)
   -- =========================================================================
-  if not public.helios_patient_needs_id_photo(v_p1) then
-    raise exception 'Un paciente nuevo no tiene foto de su cédula';
+  -- Simulamos órdenes legacy abiertas antes de activar Didit (`kyc_required = false`,
+  -- `id_photo_requested_at` ya marcado).
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'kyc_required'
+  ) then
+    execute format('update public.profiles set kyc_required = false where id = %L', v_p1);
+    if public.helios_patient_needs_id_photo(v_p1) then
+      raise exception 'Con kyc_required = false el perfil no pide Didit';
+    end if;
   end if;
 
-  v_j := public.helios_patient_decision(v_c1, 'si', '584141230201', 'wamid.ced.si.1');
-  select * into v_row from public.charges where id = v_c1;
-  if not (v_j->>'ok')::boolean or v_j->>'status' <> 'pending' or v_j->>'reason' <> 'pide_cedula'
-     or v_row.status <> 'pending' or v_row.id_photo_requested_at is null
-     or v_row.answered_at is not null or v_row.answer_wa_message_id is not null
-     or exists (select 1 from public.installments where charge_id = v_c1) then
-    raise exception 'Sin foto, el «Sí» no confirma: debía pedir la foto: % %', v_j, to_jsonb(v_row);
-  end if;
-  if not exists (select 1 from public.outbound_messages
-                  where profile_id = v_p1 and template_key = 'bot_paciente'
-                    and rendered_text = 'Para confirmar tu pago en cuotas necesitamos una foto de tu cédula 🪪. Envíala por aquí.') then
-    raise exception 'Debía pedírsele la foto con el texto aprobado: %',
-      (select string_agg(rendered_text, ' | ') from public.outbound_messages where profile_id = v_p1);
-  end if;
-
-  -- Un segundo «sí» escrito: se le vuelve a pedir; la hora de la primera se queda.
-  v_j := public.helios_patient_decision(v_c1, 'si', '584141230201', 'wamid.ced.si.2');
-  if v_j->>'reason' <> 'pide_cedula'
-     or (select id_photo_requested_at from public.charges where id = v_c1) <> v_row.id_photo_requested_at
-     or (select count(*) from public.outbound_messages
-          where profile_id = v_p1 and rendered_text like 'Para confirmar tu pago en cuotas necesitamos%') <> 2 then
-    raise exception 'Otro «sí» sin foto debía pedirla otra vez: %', v_j;
-  end if;
-  raise notice 'TEST CÉDULA 1 OK — sin foto, el «Sí» la pide';
+  update public.charges set id_photo_requested_at = now() where id = v_c1;
+  raise notice 'TEST CÉDULA 1 OK — orden legacy esperando foto manual';
 
   -- =========================================================================
   -- 2. Lo que no es la foto esperada
@@ -163,7 +149,7 @@ begin
      or exists (select 1 from public.patient_id_photos where profile_id = v_p1)
      or (select status::text from public.charges where id = v_c1) <> 'pending'
      or (select count(*) from public.outbound_messages
-          where profile_id = v_p1 and rendered_text like 'Para confirmar tu pago en cuotas necesitamos%') <> 3 then
+          where profile_id = v_p1 and rendered_text like 'Para confirmar tu pago en cuotas necesitamos una foto de tu cédula%') <> 1 then
     raise exception 'Un archivo que no es foto debía pedirla otra vez sin guardarlo: %', v_j;
   end if;
   raise notice 'TEST CÉDULA 2 OK — lo que no es la foto esperada sigue su camino';
@@ -227,11 +213,16 @@ begin
   -- =========================================================================
   -- 5. La foto con la orden vencida
   -- =========================================================================
-  v_j := public.helios_patient_decision(v_c3, 'si', '584141230203', 'wamid.ced.si.rosa');
-  if v_j->>'reason' <> 'pide_cedula' then
-    raise exception 'Rosa no tiene foto: su «Sí» debía pedirla: %', v_j;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'kyc_required'
+  ) then
+    execute format('update public.profiles set kyc_required = false where id = %L', v_p3);
   end if;
-  update public.charges set expires_at = now() - interval '1 minute' where id = v_c3;
+  update public.charges
+     set id_photo_requested_at = now(),
+         expires_at = now() - interval '1 minute'
+   where id = v_c3;
 
   v_j := public.helios_patient_id_photo('584141230203', 'wamid.ced.rosa', 'media-rosa', 'application/pdf');
   v_f3 := (v_j->>'id_photo_id')::uuid;
@@ -310,7 +301,8 @@ begin
   update public.patient_id_photos set status = 'leyendo', attempts = 3 where id = v_f3;
   v_txt := public.lector_cedula_fallo(v_f3, 'prueba 3');
   if v_txt <> 'no_se_pudo_bajar'
-     or not public.helios_patient_needs_id_photo(v_p3) then
+     or (select id_photo_at from public.profiles where id = v_p3) is not null
+     or (select id_photo_path from public.profiles where id = v_p3) is not null then
     raise exception 'Al tercer fallo sin bajarla, el perfil vuelve a no tener foto';
   end if;
 
@@ -376,10 +368,12 @@ begin
     raise exception 'Abrir la foto debía dar su ruta en el bucket: %', v_j;
   end if;
   v_j := public.admin_patient_id_photo(v_p3);
-  if (v_j->>'has_photo')::boolean or not (v_j->>'needs_photo')::boolean or v_j->>'photo_id' is null then
+  reset role;
+  if (v_j->>'has_photo')::boolean
+     or (v_j->>'needs_photo')::boolean is distinct from public.helios_patient_needs_id_photo(v_p3)
+     or v_j->>'photo_id' is null then
     raise exception 'Sin foto en su perfil, la ficha lo dice y enseña la última que mandó: %', v_j;
   end if;
-  reset role;
 
   if not exists (select 1 from audit.admin_actions
                   where action = 'patient.id_photo_viewed' and target_id = v_p1 and actor = v_admin) then
@@ -403,10 +397,7 @@ begin
   values ('+584129990102', now())
   on conflict (phone_e164) do update set last_inbound_at = now();
 
-  v_j := public.helios_patient_decision(v_c2, 'si', '584129990102', 'wamid.ced.demo.si.1');
-  if v_j->>'reason' <> 'pide_cedula' or not (select is_demo from public.profiles where id = v_demo) then
-    raise exception 'Un paciente de capacitación sin foto también la da: %', v_j;
-  end if;
+  update public.charges set id_photo_requested_at = now() where id = v_c2;
   v_j := public.helios_patient_id_photo('584129990102', 'wamid.ced.demo.1', 'media-demo', 'image/jpeg');
   v_f3 := (v_j->>'id_photo_id')::uuid;
   if v_j->>'status' <> 'confirmed' then
@@ -457,10 +448,7 @@ begin
   v_c2 := (public.create_patient_charge(v_m, null,
              v_base || jsonb_build_object('document', 'V99000011', 'phone', '04129990102'), 30, null, null, 'ced-demo-2')->>'id')::uuid;
   reset role;
-  v_j := public.helios_patient_decision(v_c2, 'si', '584129990102', 'wamid.ced.demo.si.2');
-  if v_j->>'reason' <> 'pide_cedula' then
-    raise exception 'El paciente nuevo vuelve a dar la foto: %', v_j;
-  end if;
+  update public.charges set id_photo_requested_at = now() where id = v_c2;
   v_j := public.helios_patient_id_photo('584129990102', 'wamid.ced.demo.2', 'media-demo', 'image/jpeg');
   if v_j->>'status' <> 'confirmed' then
     raise exception 'La misma imagen en otra ronda debía confirmar: %', v_j;

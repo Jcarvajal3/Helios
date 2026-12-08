@@ -250,15 +250,17 @@ begin
   end if;
 
   -- =========================================================================
-  -- 3. «Sí» + cédula → espera la inicial
+  -- 3. «Sí» + verificación Didit → espera la inicial
   -- =========================================================================
   v_j := public.helios_patient_decision(v_ca, 'si', '584140009101', 'wamid.ini.a.si');
-  if v_j->>'reason' <> 'pide_cedula' then
-    raise exception '3. Sin cédula, el «Sí» la pide: %', v_j;
+  if v_j->>'reason' <> 'pide_kyc' or not coalesce((v_j->>'needs_provider_session')::boolean, false) then
+    raise exception '3. Sin verificación, el «Sí» pide KYC: %', v_j;
   end if;
-  v_j := public.helios_patient_id_photo('584140009101', 'wamid.ini.a.foto', 'media-ced-a', 'image/jpeg');
-  if v_j->>'status' <> 'awaiting_down_payment' or not (v_j->>'handled')::boolean then
-    raise exception '3. La cédula debía dejar la orden esperando la inicial: %', v_j;
+  perform public.helios_kyc_attach_session((v_j->>'verification_id')::uuid, 'didit-ini-a', 'https://verify.didit.me/ini-a');
+  v_j := public.helios_kyc_record_decision('didit-ini-a', 'Approved', 'V20009101', 'Ana', 'Prueba', null,
+           (v_bdate - interval '30 years')::date, 92, 95);
+  if not (v_j->>'ok')::boolean or v_j->'charge_result'->>'status' <> 'awaiting_down_payment' then
+    raise exception '3. La verificación debía dejar la orden esperando la inicial: %', v_j;
   end if;
 
   select * into v_c from public.charges where id = v_ca;
@@ -299,8 +301,8 @@ begin
   end if;
   if not exists (select 1 from public.outbound_messages
                  where recipient = '+584140009101' and template_key = 'bot_paciente'
-                   and rendered_text like '%Recibimos tu cédula. Ya solo falta tu inicial%') then
-    raise exception '3. El acuse de la cédula ya no dice «confirmado»';
+                   and rendered_text like '%Verificamos tu identidad. Ya solo falta tu inicial%') then
+    raise exception '3. El acuse de la verificación ya no dice «confirmado»';
   end if;
 
   if public.helios_credit_used_usd(v_pa) <> 100 then

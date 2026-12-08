@@ -51,12 +51,12 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+import { crearSesionDidit } from '../_shared/didit.ts'
 import { atenderAlPersonal } from './bot.ts'
-import { atenderAlInteresado } from './directorio.ts'
-import { atenderAlPaciente, esUnSiRepetido, recordarLaInicial } from './paciente.ts'
 import type { Personal } from './bot.ts'
 import type { AlmacenComprobantes } from './compras/adjuntos.ts'
 import { BUCKET_COMPROBANTES } from './compras/adjuntos.ts'
+import { atenderAlInteresado } from './directorio.ts'
 import {
   codigoDelDirectorio,
   decisionDelBoton,
@@ -64,9 +64,11 @@ import {
   extraerEventos,
   horaDelEstado,
   igualSeguro,
+  reintentoKycDelBoton,
   varianteDelDirectorio,
 } from './logica.ts'
 import type { EventoDeMensaje } from './logica.ts'
+import { atenderAlPaciente, esUnSiRepetido, recordarLaInicial } from './paciente.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -103,6 +105,54 @@ function paraElLog(err: unknown): string {
   return m.replace(/(api_key|token|apikey)=[^&\s"']+/gi, '$1=***')
 }
 
+/**
+ * Si la base pide crear una sesión de Didit (`needs_provider_session: true`),
+ * la crea y la adjunta con `helios_kyc_attach_session` (que encola el botón CTA
+ * URL al paciente). Si falta configuración o Didit falla, anota el fallo en
+ * la base para ofrecerle al paciente el botón de reintento.
+ */
+async function asegurarSesionDidit(res: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (res?.needs_provider_session !== true || typeof res?.verification_id !== 'string') {
+    return res
+  }
+
+  const apiKey = (Deno.env.get('DIDIT_API_KEY') ?? '').trim()
+  const workflowId = (Deno.env.get('DIDIT_WORKFLOW_ID') ?? '').trim()
+  const callbackUrl = (Deno.env.get('DIDIT_CALLBACK_URL') ?? '').trim() || 'https://conhelios.com/verificacion'
+
+  if (!apiKey || !workflowId) {
+    await rpc('helios_kyc_session_failed', {
+      p_verification_id: res.verification_id,
+      p_error: 'Falta configurar Didit en el servidor',
+    })
+    return { ...res, kyc_error: 'not_configured' }
+  }
+
+  try {
+    const sesion = await crearSesionDidit({
+      apiKey,
+      workflowId,
+      verificationId: res.verification_id,
+      callbackUrl,
+    })
+    await rpc('helios_kyc_attach_session', {
+      p_verification_id: res.verification_id,
+      p_session_id: sesion.sessionId,
+      p_session_url: sesion.sessionUrl,
+      p_kind: typeof res.kyc_kind === 'string' ? res.kyc_kind : 'pide_kyc',
+    })
+    return { ...res, session_id: sesion.sessionId }
+  } catch (err) {
+    const detalle = paraElLog(err)
+    console.error('whatsapp-webhook didit', detalle)
+    await rpc('helios_kyc_session_failed', {
+      p_verification_id: res.verification_id,
+      p_error: detalle,
+    })
+    return { ...res, kyc_error: detalle }
+  }
+}
+
 type Recibido = {
   ok: boolean
   duplicate?: boolean
@@ -125,12 +175,14 @@ async function mensaje(m: EventoDeMensaje): Promise<void> {
   // 2. El botón de la pregunta lleva el id de la orden.
   const boton = decisionDelBoton(m.boton)
   if (boton) {
-    const res = await rpc<Record<string, unknown>>('helios_patient_decision', {
-      p_charge_id: boton.chargeId,
-      p_decision: boton.decision,
-      p_from_phone: m.from,
-      p_wa_message_id: m.id,
-    })
+    const res = await asegurarSesionDidit(
+      await rpc<Record<string, unknown>>('helios_patient_decision', {
+        p_charge_id: boton.chargeId,
+        p_decision: boton.decision,
+        p_from_phone: m.from,
+        p_wa_message_id: m.id,
+      }),
+    )
     // «Sí» otra vez con la orden ya esperando la inicial (docs/07): la base no
     // le contesta nada; se le recuerda la inicial y cómo pagarla.
     const recordatorio = esUnSiRepetido(boton.decision, res) ? await recordarLaInicial({ rpc, mensaje: m }) : null
@@ -138,20 +190,39 @@ async function mensaje(m: EventoDeMensaje): Promise<void> {
     return
   }
 
-  // 2b. La foto de la cédula de quien tocó «Sí» sin tenerla: acepta la orden
-  // (con inicial, la deja esperándola; los mensajes los manda la base). Si no
-  // se esperaba una cédula de ese teléfono (tampoco una vez aceptada: la
-  // captura de la inicial), sigue como cualquier adjunto (el lector de
-  // comprobantes). El lector la baja al bucket y la revisa.
+  const reintento = reintentoKycDelBoton(m.boton)
+  if (reintento) {
+    const res = await asegurarSesionDidit(
+      await rpc<Record<string, unknown>>('helios_patient_kyc_retry', {
+        p_charge_id: reintento.chargeId,
+        p_from_phone: m.from,
+        p_wa_message_id: m.id,
+      }),
+    )
+    await listo('paciente', res)
+    return
+  }
+
+  // 2b. Si esperaba verificación Didit, la base recuerda usar el botón seguro
+  // (`skip_lector: true`) y genera el enlace si hace falta. Para órdenes
+  // legacy con foto manual de cédula, el lector la baja al bucket y la revisa.
   if (m.adjunto) {
-    const res = await rpc<{ handled?: boolean; duplicate?: boolean }>('helios_patient_id_photo', {
+    const raw = await rpc<{
+      handled?: boolean
+      duplicate?: boolean
+      skip_lector?: boolean
+      needs_provider_session?: boolean
+      verification_id?: string
+      kyc_kind?: string
+    }>('helios_patient_id_photo', {
       p_from_phone: m.from,
       p_wa_message_id: m.id,
       p_media_id: m.adjunto.id,
       p_mime: m.adjunto.mime,
     })
-    if (res.handled) {
-      if (!res.duplicate) despertarAlLector()
+    if (raw.handled) {
+      if (!raw.duplicate && !raw.skip_lector) despertarAlLector()
+      const res = raw.needs_provider_session ? await asegurarSesionDidit(raw) : raw
       await listo('paciente', res)
       return
     }
@@ -179,12 +250,14 @@ async function mensaje(m: EventoDeMensaje): Promise<void> {
   // 5. Un «sí» o un «no» escrito, si hay UNA orden esperando a ese teléfono.
   const escrito = decisionDelTexto(m.texto)
   if (escrito && r.pending_charge_id) {
-    const res = await rpc('helios_patient_decision', {
-      p_charge_id: r.pending_charge_id,
-      p_decision: escrito,
-      p_from_phone: m.from,
-      p_wa_message_id: m.id,
-    })
+    const res = await asegurarSesionDidit(
+      await rpc<Record<string, unknown>>('helios_patient_decision', {
+        p_charge_id: r.pending_charge_id,
+        p_decision: escrito,
+        p_from_phone: m.from,
+        p_wa_message_id: m.id,
+      }),
+    )
     await listo('paciente', res)
     return
   }
