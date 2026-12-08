@@ -99,8 +99,32 @@ export function PestanaDatos({ user, onDone }: { user: UserDetail; onDone: () =>
               </span>
             </Dato>
             <Dato rotulo="Ocupación">{d.occupation ?? '—'}</Dato>
-            <Dato rotulo="Dirección">{[d.address, d.city, d.state].filter(Boolean).join(', ') || '—'}</Dato>
           </Datos>
+        </Card>
+      </Seccion>
+
+      <Seccion
+        titulo="Dirección"
+        info="Dirección declarada por el paciente al registrarse, para gestión y cobranza."
+      >
+        <Card>
+          {d.addressSector || d.addressStreet || d.addressBuilding || d.addressFloorApt || d.addressReference ? (
+            <Datos>
+              <Dato rotulo="Estado">{d.state ?? '—'}</Dato>
+              <Dato rotulo="Ciudad o municipio">{d.city ?? '—'}</Dato>
+              <Dato rotulo="Urbanización o sector">{d.addressSector ?? '—'}</Dato>
+              <Dato rotulo="Calle o avenida">{d.addressStreet ?? '—'}</Dato>
+              <Dato rotulo="Edificio o casa">{d.addressBuilding ?? '—'}</Dato>
+              <Dato rotulo="Piso / apartamento">{d.addressFloorApt ?? '—'}</Dato>
+              <Dato rotulo="Punto de referencia">{d.addressReference ?? '—'}</Dato>
+            </Datos>
+          ) : (
+            <Datos>
+              <Dato rotulo="Estado">{d.state ?? '—'}</Dato>
+              <Dato rotulo="Ciudad o municipio">{d.city ?? '—'}</Dato>
+              <Dato rotulo="Dirección">{d.address ?? '—'}</Dato>
+            </Datos>
+          )}
         </Card>
       </Seccion>
 
@@ -336,11 +360,33 @@ function Dato({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   )
 }
 
-/** Los campos del formulario, en dos bloques: el paciente y su referencia. */
-const BLOQUES: ReadonlyArray<{ titulo: string; campos: ReadonlyArray<CampoEditable> }> = [
-  { titulo: 'El paciente', campos: ['phone', 'email', 'state', 'city', 'address', 'occupation'] },
-  { titulo: 'Su referencia', campos: ['reference_name', 'reference_phone', 'reference_relationship'] },
-]
+/** Los campos del formulario, en tres bloques: paciente, dirección y referencia. */
+function bloquesDeEdicion(
+  datos: DatosDelPaciente,
+): ReadonlyArray<{ titulo: string; campos: ReadonlyArray<CampoEditable> }> {
+  const tieneDesglose = Boolean(
+    datos.addressSector ||
+      datos.addressStreet ||
+      datos.addressBuilding ||
+      datos.addressFloorApt ||
+      datos.addressReference,
+  )
+  const camposDireccion: CampoEditable[] = [
+    'state',
+    'city',
+    'address_sector',
+    'address_street',
+    'address_building',
+    'address_floor_apt',
+    'address_reference',
+    ...(tieneDesglose || !datos.address ? [] : (['address'] as const)),
+  ]
+  return [
+    { titulo: 'El paciente', campos: ['phone', 'email', 'occupation'] },
+    { titulo: 'Dirección', campos: camposDireccion },
+    { titulo: 'Su referencia', campos: ['reference_name', 'reference_phone', 'reference_relationship'] },
+  ]
+}
 
 /**
  * Corregir el contacto: teléfono, correo, dirección, ocupación y la
@@ -426,7 +472,7 @@ function EditarContacto({
   return (
     <Modal title={`Editar el contacto de ${nombre ?? 'este paciente'}`} width="lg" onClose={onClose}>
       <div className="flex flex-col gap-5">
-        {BLOQUES.map((b) => (
+        {bloquesDeEdicion(datos).map((b) => (
           <fieldset key={b.titulo} className="flex flex-col gap-3">
             <legend className="mb-2 type-panel-label text-on-surface-variant">{b.titulo}</legend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -43,6 +43,11 @@ const detalle = {
     state: 'Miranda',
     city: 'Caracas',
     address: 'Los Palos Grandes',
+    address_sector: 'Los Palos Grandes',
+    address_street: 'Calle 4',
+    address_building: 'Res. Parque del Este',
+    address_floor_apt: 'Piso 3, Apto 3-B',
+    address_reference: null,
     occupation: null,
     reference_name: 'María Pérez',
     reference_phone: '+584241234567',
@@ -76,6 +81,11 @@ const borrador = {
   email: 'JOSE@gmail.com',
   state: 'Miranda',
   city: 'Caracas',
+  address_sector: 'Los Palos Grandes',
+  address_street: 'Calle 4',
+  address_building: 'Res. Parque del Este',
+  address_floor_apt: 'Piso 3, Apto 3-B',
+  address_reference: '',
   address: 'Los Palos Grandes',
   occupation: '',
   reference_name: 'María Pérez',
@@ -95,6 +105,11 @@ igual(
   'el teléfono va en E.164',
   cambioDeDatos(datos, { ...borrador, phone: '0416 7654321' }),
   { ok: true, payload: { phone: '+584167654321' }, campos: ['phone'] },
+)
+igual(
+  'editar un campo desglosado de dirección manda solo ese campo',
+  cambioDeDatos(datos, { ...borrador, address_reference: 'Frente a la panadería' }),
+  { ok: true, payload: { address_reference: 'Frente a la panadería' }, campos: ['address_reference'] },
 )
 igual('borrar la ocupación es un cambio a null', cambioDeDatos({ ...datos, occupation: 'Docente' }, borrador), {
   ok: true,

@@ -22,6 +22,11 @@ export type DatosDelPaciente = {
   state: string | null
   city: string | null
   address: string | null
+  addressSector: string | null
+  addressStreet: string | null
+  addressBuilding: string | null
+  addressFloorApt: string | null
+  addressReference: string | null
   occupation: string | null
   referenceName: string | null
   referencePhone: string | null
@@ -49,6 +54,11 @@ export function leerDatosDelPaciente(detalle: unknown): DatosDelPaciente {
     state: textoONulo(d.state),
     city: textoONulo(d.city),
     address: textoONulo(d.address),
+    addressSector: textoONulo(d.address_sector),
+    addressStreet: textoONulo(d.address_street),
+    addressBuilding: textoONulo(d.address_building),
+    addressFloorApt: textoONulo(d.address_floor_apt),
+    addressReference: textoONulo(d.address_reference),
     occupation: textoONulo(d.occupation),
     referenceName: textoONulo(d.reference_name),
     referencePhone: textoONulo(d.reference_phone),
@@ -79,6 +89,11 @@ export const CAMPOS_EDITABLES = [
   'email',
   'state',
   'city',
+  'address_sector',
+  'address_street',
+  'address_building',
+  'address_floor_apt',
+  'address_reference',
   'address',
   'occupation',
   'reference_name',
@@ -91,8 +106,13 @@ export const NOMBRE_DEL_CAMPO: Record<CampoEditable, string> = {
   phone: 'Teléfono',
   email: 'Correo',
   state: 'Estado',
-  city: 'Ciudad',
-  address: 'Dirección',
+  city: 'Ciudad o municipio',
+  address_sector: 'Urbanización o sector',
+  address_street: 'Calle o avenida',
+  address_building: 'Edificio o casa',
+  address_floor_apt: 'Piso / apartamento',
+  address_reference: 'Punto de referencia',
+  address: 'Dirección (texto general)',
   occupation: 'Ocupación',
   reference_name: 'Nombre de la referencia',
   reference_phone: 'Teléfono de la referencia',
@@ -107,6 +127,11 @@ export function borradorDeDatos(d: DatosDelPaciente): BorradorDeDatos {
     email: d.email ?? '',
     state: d.state ?? '',
     city: d.city ?? '',
+    address_sector: d.addressSector ?? '',
+    address_street: d.addressStreet ?? '',
+    address_building: d.addressBuilding ?? '',
+    address_floor_apt: d.addressFloorApt ?? '',
+    address_reference: d.addressReference ?? '',
     address: d.address ?? '',
     occupation: d.occupation ?? '',
     reference_name: d.referenceName ?? '',

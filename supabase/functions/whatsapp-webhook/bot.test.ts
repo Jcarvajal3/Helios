@@ -162,7 +162,12 @@ async function main() {
         phone: '0414-1234567',
         email: 'maria.jose.rodriguez.hernandez@correo.com',
         state: 'Distrito Capital',
-        address: 'Av. Francisco de Miranda, Torre Delta, piso 3, oficina 3-B, Chacao',
+        city: 'Chacao',
+        address_sector: 'Altamira',
+        address_street: 'Av. Francisco de Miranda',
+        address_building: 'Torre Delta',
+        address_floor_apt: 'Piso 3, Apto 3-B',
+        address_reference: 'Frente a la plaza',
       },
     }
     const r = await correr({ texto: '100, Limpieza dental con fluorización' }, { state: 'monto', data: nuevo }, { bot_preview_charge: previa('EUR') })

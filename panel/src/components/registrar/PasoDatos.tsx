@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 
-import { Card, SectionTitle, Tecla } from '@/components/ui'
+import { Callout, Card, SectionTitle, Tecla } from '@/components/ui'
 import {
   ESTADOS_DE_VENEZUELA,
   ORDEN_DE_CAMPOS,
@@ -98,7 +98,7 @@ export function PasoDatos({
     >
       <p className="type-panel-body text-on-surface-variant">
         Paciente nuevo · cédula <strong className="text-on-surface">{documentoLegible}</strong>.
-        Todos los datos son obligatorios salvo la ocupación.
+        Todos los datos son obligatorios salvo los marcados como opcionales.
       </p>
 
       <Card as="section" className="flex flex-col gap-4">
@@ -232,6 +232,9 @@ export function PasoDatos({
 
       <Card as="section" className="flex flex-col gap-4">
         <SectionTitle>Dirección</SectionTitle>
+        <Callout tone="warning" titulo="Verifica que la dirección sea correcta">
+          La dirección proporcionada debe ser correcta, o el sistema no podrá validar transacciones futuras.
+        </Callout>
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoLista
             id="alta-estado"
@@ -245,16 +248,79 @@ export function PasoDatos({
             error={visible('state')}
           />
           <Campo
-            id="alta-direccion"
-            label="Dirección"
-            value={paciente.address}
-            onChange={(v) => onCambio('address', v)}
-            onBlur={tocar('address')}
-            inputRef={guardar('address')}
+            id="alta-ciudad"
+            label="Ciudad o municipio"
+            value={paciente.city}
+            onChange={(v) => onCambio('city', v)}
+            onBlur={tocar('city')}
+            inputRef={guardar('city')}
+            autoComplete="off"
+            maxLength={80}
+            placeholder="Ej. Caracas, Chacao, Valencia"
+            error={visible('city')}
+          />
+          <Campo
+            id="alta-urbanizacion"
+            label="Urbanización o sector"
+            value={paciente.addressSector}
+            onChange={(v) => onCambio('addressSector', v)}
+            onBlur={tocar('addressSector')}
+            inputRef={guardar('addressSector')}
+            autoComplete="off"
+            maxLength={100}
+            placeholder="Ej. Los Palos Grandes, Altamira"
+            error={visible('addressSector')}
+          />
+          <Campo
+            id="alta-calle"
+            label="Calle o avenida"
+            value={paciente.addressStreet}
+            onChange={(v) => onCambio('addressStreet', v)}
+            onBlur={tocar('addressStreet')}
+            inputRef={guardar('addressStreet')}
+            autoComplete="off"
+            maxLength={120}
+            placeholder="Ej. Av. Francisco de Miranda, Calle 4"
+            error={visible('addressStreet')}
+          />
+          <Campo
+            id="alta-edificio"
+            label="Edificio o casa"
+            value={paciente.addressBuilding}
+            onChange={(v) => onCambio('addressBuilding', v)}
+            onBlur={tocar('addressBuilding')}
+            inputRef={guardar('addressBuilding')}
+            autoComplete="off"
+            maxLength={100}
+            placeholder="Ej. Res. Parque del Este, Casa #14"
+            error={visible('addressBuilding')}
+          />
+          <Campo
+            id="alta-piso"
+            label="Piso / apartamento"
+            opcional
+            value={paciente.addressFloorApt}
+            onChange={(v) => onCambio('addressFloorApt', v)}
+            onBlur={tocar('addressFloorApt')}
+            inputRef={guardar('addressFloorApt')}
+            autoComplete="off"
+            maxLength={60}
+            placeholder="Si aplica, ej. Piso 3, Apto 3-B"
+            error={visible('addressFloorApt')}
+          />
+          <Campo
+            id="alta-referencia-direccion"
+            label="Punto de referencia"
+            opcional
+            value={paciente.addressReference}
+            onChange={(v) => onCambio('addressReference', v)}
+            onBlur={tocar('addressReference')}
+            inputRef={guardar('addressReference')}
             autoComplete="off"
             maxLength={160}
-            placeholder="Ciudad o municipio, urbanización, calle, casa…"
-            error={visible('address')}
+            placeholder="Ej. Frente a la panadería, al lado del CC…"
+            error={visible('addressReference')}
+            className="sm:col-span-2"
           />
           <Campo
             id="alta-ocupacion"

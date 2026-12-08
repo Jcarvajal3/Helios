@@ -452,7 +452,12 @@ export type BorradorPaciente = {
   phone: string
   email: string
   state: string
-  address: string
+  city: string
+  addressSector: string
+  addressStreet: string
+  addressBuilding: string
+  addressFloorApt: string
+  addressReference: string
   occupation: string
 }
 
@@ -464,7 +469,12 @@ export const PACIENTE_VACIO: BorradorPaciente = {
   phone: '',
   email: '',
   state: ESTADO_POR_DEFECTO,
-  address: '',
+  city: '',
+  addressSector: '',
+  addressStreet: '',
+  addressBuilding: '',
+  addressFloorApt: '',
+  addressReference: '',
   occupation: '',
 }
 
@@ -479,7 +489,12 @@ export const ORDEN_DE_CAMPOS: CampoDePaciente[] = [
   'phone',
   'email',
   'state',
-  'address',
+  'city',
+  'addressSector',
+  'addressStreet',
+  'addressBuilding',
+  'addressFloorApt',
+  'addressReference',
   'occupation',
 ]
 
@@ -488,8 +503,33 @@ export function limpio(texto: string): string {
   return texto.trim().replace(/\s+/g, ' ')
 }
 
-const TOPE_DIRECCION = 160
+/** Compone una sola línea legible de dirección a partir de los campos desglosados. */
+export function componerDireccion(p: {
+  addressSector: string
+  addressStreet: string
+  addressBuilding: string
+  addressFloorApt: string
+  addressReference: string
+}): string {
+  const base = [
+    limpio(p.addressSector),
+    limpio(p.addressStreet),
+    limpio(p.addressBuilding),
+    limpio(p.addressFloorApt),
+  ]
+    .filter(Boolean)
+    .join(', ')
+  const ref = limpio(p.addressReference)
+  if (base && ref) return `${base} (Ref: ${ref})`
+  return base || ref
+}
+
 const TOPE_TEXTO = 80
+const TOPE_SECTOR = 100
+const TOPE_CALLE = 120
+const TOPE_EDIFICIO = 100
+const TOPE_PISO = 60
+const TOPE_REFERENCIA = 160
 
 /**
  * Los problemas de cada campo, por nombre. Vacío = se puede seguir. Las
@@ -525,9 +565,30 @@ export function problemasDelPaciente(
 
   if (p.state === '') e.state = 'Elige el estado.'
 
-  if (limpio(p.address).length < 5) e.address = 'Escribe la dirección.'
-  else if (limpio(p.address).length > TOPE_DIRECCION) {
-    e.address = `La dirección no puede pasar de ${TOPE_DIRECCION} caracteres.`
+  if (limpio(p.city).length < 2) e.city = 'Escribe la ciudad o municipio.'
+  else if (limpio(p.city).length > TOPE_TEXTO) e.city = 'La ciudad o municipio es demasiado larga.'
+
+  if (limpio(p.addressSector).length < 2) e.addressSector = 'Escribe la urbanización o sector.'
+  else if (limpio(p.addressSector).length > TOPE_SECTOR) {
+    e.addressSector = `La urbanización o sector no puede pasar de ${TOPE_SECTOR} caracteres.`
+  }
+
+  if (limpio(p.addressStreet).length < 2) e.addressStreet = 'Escribe la calle o avenida.'
+  else if (limpio(p.addressStreet).length > TOPE_CALLE) {
+    e.addressStreet = `La calle o avenida no puede pasar de ${TOPE_CALLE} caracteres.`
+  }
+
+  if (limpio(p.addressBuilding).length < 1) e.addressBuilding = 'Escribe el edificio o casa.'
+  else if (limpio(p.addressBuilding).length > TOPE_EDIFICIO) {
+    e.addressBuilding = `El edificio o casa no puede pasar de ${TOPE_EDIFICIO} caracteres.`
+  }
+
+  if (limpio(p.addressFloorApt).length > TOPE_PISO) {
+    e.addressFloorApt = `El piso o apartamento no puede pasar de ${TOPE_PISO} caracteres.`
+  }
+
+  if (limpio(p.addressReference).length > TOPE_REFERENCIA) {
+    e.addressReference = `El punto de referencia no puede pasar de ${TOPE_REFERENCIA} caracteres.`
   }
 
   if (limpio(p.occupation).length > TOPE_TEXTO) e.occupation = 'La ocupación es demasiado larga.'
@@ -545,6 +606,8 @@ export function pacienteParaEnviar(
   hoy: string,
 ): Record<string, string | null> {
   const ocupacion = limpio(p.occupation)
+  const pisoApto = limpio(p.addressFloorApt)
+  const referencia = limpio(p.addressReference)
   return {
     document: documento,
     first_name: limpio(p.firstName),
@@ -554,7 +617,13 @@ export function pacienteParaEnviar(
     phone: telefonoNacional(p.phone),
     email: correoLimpio(p.email),
     state: p.state,
-    address: limpio(p.address),
+    city: limpio(p.city),
+    address: componerDireccion(p),
+    address_sector: limpio(p.addressSector),
+    address_street: limpio(p.addressStreet),
+    address_building: limpio(p.addressBuilding),
+    address_floor_apt: pisoApto === '' ? null : pisoApto,
+    address_reference: referencia === '' ? null : referencia,
     occupation: ocupacion === '' ? null : ocupacion,
   }
 }

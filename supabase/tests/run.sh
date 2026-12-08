@@ -116,6 +116,7 @@ SUITES=(
   inicial_smoke
   compras_amazon_smoke
   lab_smoke
+  direccion_paciente_smoke
 )
 if [ "$#" -gt 0 ]; then SUITES=("$@"); fi
 

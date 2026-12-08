@@ -8,6 +8,7 @@ import {
   PACIENTE_VACIO,
   cedulaLegible,
   cedulaParaEnviar,
+  componerDireccion,
   diasDelMes,
   edadEn,
   esCorreo,
@@ -111,18 +112,41 @@ const bueno: BorradorPaciente = {
   phone: '0414-123.45.67',
   email: 'Jose@Gmail.com',
   state: 'Miranda',
-  address: 'Los Palos Grandes, calle 4',
+  city: 'Chacao',
+  addressSector: 'Los Palos Grandes',
+  addressStreet: 'Calle 4',
+  addressBuilding: 'Res. Parque del Este',
+  addressFloorApt: 'Piso 3, Apto 3-B',
+  addressReference: 'Frente a la panadería',
   occupation: '',
 }
 igual(problemasDelPaciente(bueno, HOY), {}, 'un paciente completo no tiene problemas')
+igual(
+  problemasDelPaciente({ ...bueno, addressFloorApt: '', addressReference: '' }, HOY),
+  {},
+  'piso/apartamento y punto de referencia son opcionales',
+)
+igual(
+  componerDireccion({
+    addressSector: 'Los Palos Grandes',
+    addressStreet: 'Calle 4',
+    addressBuilding: 'Casa #14',
+    addressFloorApt: '',
+    addressReference: '',
+  }),
+  'Los Palos Grandes, Calle 4, Casa #14',
+  'componerDireccion sin opcionales',
+)
 
 const vacio = problemasDelPaciente(PACIENTE_VACIO, HOY)
 comprueba(
-  Object.keys(vacio).length === 7,
-  'vacío: todo menos la ocupación y el estado',
+  Object.keys(vacio).length === 10,
+  'vacío: todo menos ocupación, piso/apto, punto de referencia y el estado',
   `dio ${Object.keys(vacio).join(',')}`,
 )
 comprueba(vacio.occupation === undefined, 'la ocupación es opcional')
+comprueba(vacio.addressFloorApt === undefined, 'el piso/apto es opcional')
+comprueba(vacio.addressReference === undefined, 'el punto de referencia es opcional')
 igual(PACIENTE_VACIO.state, 'Distrito Capital', 'el estado nace en Caracas')
 igual(problemasDelPaciente({ ...bueno, state: '' }, HOY).state, 'Elige el estado.', 'sin estado no se sigue')
 igual(
@@ -146,14 +170,20 @@ igual(
     phone: '04141234567',
     email: 'jose@gmail.com',
     state: 'Miranda',
-    address: 'Los Palos Grandes, calle 4',
+    city: 'Chacao',
+    address: 'Los Palos Grandes, Calle 4, Res. Parque del Este, Piso 3, Apto 3-B (Ref: Frente a la panadería)',
+    address_sector: 'Los Palos Grandes',
+    address_street: 'Calle 4',
+    address_building: 'Res. Parque del Este',
+    address_floor_apt: 'Piso 3, Apto 3-B',
+    address_reference: 'Frente a la panadería',
     occupation: null,
   },
   'el p_patient del contrato, normalizado',
 )
 
 comprueba(!hayDatosDePaciente(PACIENTE_VACIO), 'vacío no tiene datos')
-comprueba(hayDatosDePaciente({ ...PACIENTE_VACIO, address: 'x' }), 'un campo basta para tener datos')
+comprueba(hayDatosDePaciente({ ...PACIENTE_VACIO, addressStreet: 'x' }), 'un campo basta para tener datos')
 comprueba(
   hayDatosDePaciente({ ...PACIENTE_VACIO, state: 'Zulia' }),
   'cambiar el estado de fábrica también es un dato',

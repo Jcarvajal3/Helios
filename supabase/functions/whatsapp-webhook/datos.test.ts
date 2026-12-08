@@ -8,6 +8,7 @@ import {
   FORMULARIO,
   MINIMO_DEL_FORMULARIO,
   bolivares,
+  componerDireccionPaciente,
   diaCorto,
   dinero,
   dineroEn,
@@ -49,8 +50,12 @@ Sexo (F/M): masculino
 Teléfono: 0414-123.45.67
 Correo: Jose@Gmail.com
 Estado: Miranda
-Ciudad: Caracas
-Dirección: Los Palos Grandes, calle 3
+Ciudad o municipio: Chacao
+Urbanización o sector: Los Palos Grandes
+Calle o avenida: Calle 3
+Edificio o casa: Res. Parque del Este
+Piso / apartamento (si aplica): Piso 3, Apto 3-B
+Punto de referencia (opcional): Frente a la panadería
 Referencia (nombre): María Pérez
 Teléfono de la referencia: 0212-555.12.34
 Parentesco: Madre
@@ -67,17 +72,48 @@ comprueba(l.paciente.birth_date === '1990-04-12', 'la fecha dd/mm/aaaa', l.pacie
 comprueba(l.paciente.sex === 'M', 'el sexo en palabras')
 comprueba(l.paciente.phone === '0414-123.45.67', 'el teléfono tal cual (lo normaliza la base)')
 comprueba(l.paciente.email === 'jose@gmail.com', 'el correo en minúsculas')
+comprueba(
+  l.paciente.city === 'Chacao' &&
+    l.paciente.address_sector === 'Los Palos Grandes' &&
+    l.paciente.address_street === 'Calle 3' &&
+    l.paciente.address_building === 'Res. Parque del Este' &&
+    l.paciente.address_floor_apt === 'Piso 3, Apto 3-B' &&
+    l.paciente.address_reference === 'Frente a la panadería',
+  'lee todos los campos desglosados de la dirección',
+  JSON.stringify(l.paciente),
+)
+comprueba(
+  componerDireccionPaciente(l.paciente) ===
+    'Los Palos Grandes, Calle 3, Res. Parque del Este, Piso 3, Apto 3-B (Ref: Frente a la panadería)',
+  'compone la dirección completa',
+  componerDireccionPaciente(l.paciente),
+)
 comprueba(!Object.keys(l.paciente).some((k) => k.startsWith('reference')), 'un formulario viejo: la referencia se ignora')
 comprueba(l.monto === 80.5 && l.concepto === 'Consulta + eco', 'monto y concepto', `${l.monto} ${l.concepto}`)
 comprueba(l.moneda === 'USD', 'un formulario viejo («Monto ($)») es en dólares', String(l.moneda))
 comprueba(faltantes(l.paciente).length === 0, 'no falta nada', faltantes(l.paciente).join(', '))
 
 const vacio = leerFormulario(FORMULARIO)
-comprueba(vacio.etiquetado && faltantes(vacio.paciente).length === 8, 'el formulario sin llenar: falta todo')
-comprueba(!FORMULARIO.includes('Ciudad'), 'el formulario ya no pide la ciudad')
-const sinCiudad = leerFormulario(lleno.replace(/^Ciudad:.*\n/m, ''))
-comprueba(sinCiudad.etiquetado && faltantes(sinCiudad.paciente).length === 0, 'sin ciudad no falta nada')
-comprueba(l.paciente.city === 'Caracas', 'si el médico escribe la ciudad, se lee')
+comprueba(vacio.etiquetado && faltantes(vacio.paciente).length === 11, 'el formulario sin llenar: falta todo')
+comprueba(FORMULARIO.includes('Ciudad o municipio:'), 'el formulario pide ciudad o municipio')
+comprueba(FORMULARIO.includes('Urbanización o sector:'), 'el formulario pide urbanización o sector')
+comprueba(FORMULARIO.includes('Calle o avenida:'), 'el formulario pide calle o avenida')
+comprueba(FORMULARIO.includes('Edificio o casa:'), 'el formulario pide edificio o casa')
+comprueba(FORMULARIO.includes('Piso / apartamento (si aplica):'), 'el formulario pide piso / apartamento opcional')
+comprueba(FORMULARIO.includes('Punto de referencia (opcional):'), 'el formulario pide punto de referencia opcional')
+const sinOpcionales = leerFormulario(
+  lleno
+    .replace(/^Piso \/ apartamento.*$/m, 'Piso / apartamento (si aplica): N/A')
+    .replace(/^Punto de referencia.*$/m, 'Punto de referencia (opcional): No aplica'),
+)
+comprueba(
+  sinOpcionales.etiquetado &&
+    faltantes(sinOpcionales.paciente).length === 0 &&
+    sinOpcionales.paciente.address_floor_apt === undefined &&
+    sinOpcionales.paciente.address_reference === undefined,
+  'N/A o No aplica en opcionales de dirección se omite sin faltar nada',
+  JSON.stringify(sinOpcionales.paciente),
+)
 
 const medio = leerFormulario('Nombres: Ana\nApellidos: Ruiz\nCorreo: ana@x.com\nCiudad:')
 comprueba(medio.etiquetado, 'tres etiquetas bastan')
@@ -211,8 +247,8 @@ comprueba(diaCorto('2026-10-12') === 'lun 12/10', 'día corto', diaCorto('2026-1
 comprueba(horaCaracas('2026-10-05T20:40:00Z') === '16:40', 'hora de Caracas', horaCaracas('2026-10-05T20:40:00Z'))
 
 console.log('\nSin contacto de referencia')
-comprueba(!/referencia|parentesco/i.test(FORMULARIO), 'el formulario no pide la referencia')
-comprueba(!faltantes({}).some((f) => /referencia|parentesco/i.test(f)), 'lo que falta no incluye la referencia')
+comprueba(!/referencia \(nombre\)|parentesco/i.test(FORMULARIO), 'el formulario no pide contacto de referencia')
+comprueba(!faltantes({}).some((f) => /referencia|parentesco/i.test(f)), 'lo que falta no incluye contacto de referencia')
 
 console.log('\nSolo las respuestas, en orden')
 const TODAS = CAMPOS_DEL_FORMULARIO.map(([k]) => k)
@@ -223,7 +259,12 @@ M
 0414-123.45.67
 Jose@Gmail.com
 Miranda
-Los Palos Grandes, calle 3
+Chacao
+Los Palos Grandes
+Calle 3
+Res. Parque del Este
+N/A
+Frente a la panadería
 80,50
 euros
 Consulta + eco`
@@ -234,21 +275,27 @@ comprueba(
     r.paciente.birth_date === '1990-04-12' &&
     r.paciente.sex === 'M' &&
     r.paciente.email === 'jose@gmail.com' &&
+    r.paciente.city === 'Chacao' &&
+    r.paciente.address_sector === 'Los Palos Grandes' &&
+    r.paciente.address_street === 'Calle 3' &&
+    r.paciente.address_building === 'Res. Parque del Este' &&
+    r.paciente.address_floor_apt === undefined &&
+    r.paciente.address_reference === 'Frente a la panadería' &&
     r.monto === 80.5 &&
     r.moneda === 'EUR' &&
     r.concepto === 'Consulta + eco',
-  'las 11 respuestas, cada una en su campo',
+  'las 16 respuestas, cada una en su campo',
   JSON.stringify(r),
 )
 comprueba(r !== null && faltantes(r.paciente).length === 0, 'no falta nada')
 
-const sinMonto = leerPorPosicion(respuestas.split('\n').slice(0, 8).join('\n'), TODAS, MINIMO_DEL_FORMULARIO)
+const sinMonto = leerPorPosicion(respuestas.split('\n').slice(0, 11).join('\n'), TODAS, MINIMO_DEL_FORMULARIO)
 comprueba(
   sinMonto !== null && faltantes(sinMonto.paciente).length === 0 && sinMonto.monto === null && sinMonto.moneda === null,
-  'las 8 obligatorias sin monto: vale (el monto se pide después)',
+  'las 11 obligatorias sin monto: vale (el monto se pide después)',
 )
 comprueba(
-  leerPorPosicion(respuestas.split('\n').slice(0, 7).join('\n'), TODAS, MINIMO_DEL_FORMULARIO) === null,
+  leerPorPosicion(respuestas.split('\n').slice(0, 10).join('\n'), TODAS, MINIMO_DEL_FORMULARIO) === null,
   'menos de las obligatorias: null (no se adivina cuál falta)',
 )
 comprueba(leerPorPosicion(respuestas + '\notra', TODAS, MINIMO_DEL_FORMULARIO) === null, 'más líneas que preguntas: null')
@@ -263,19 +310,28 @@ comprueba(
 comprueba(leerPorPosicion('ana@x.com', ['email', 'state']) === null, 'lo que falta: hacen falta todas las respuestas')
 
 console.log('\nLo que falta, para copiar')
-const pidiendo = faltantesClaves({ first_name: 'Ana', last_name: 'Ruiz', birth_date: '1990-04-12', sex: 'F', phone: '04141234567' })
+const pidiendo = faltantesClaves({
+  first_name: 'Ana',
+  last_name: 'Ruiz',
+  birth_date: '1990-04-12',
+  sex: 'F',
+  phone: '04141234567',
+  city: 'Caracas',
+  address_sector: 'Altamira',
+  address_street: 'Calle 1',
+})
 comprueba(
-  JSON.stringify(pidiendo) === JSON.stringify(['email', 'state', 'address']),
+  JSON.stringify(pidiendo) === JSON.stringify(['email', 'state', 'address_building']),
   'faltantesClaves en el orden del formulario',
   JSON.stringify(pidiendo),
 )
 comprueba(
-  formularioDe(pidiendo) === 'Correo:\nEstado:\nDirección:',
+  formularioDe(pidiendo) === 'Correo:\nEstado:\nEdificio o casa:',
   'formularioDe: las líneas para copiar',
   formularioDe(pidiendo),
 )
 comprueba(formularioDe(TODAS) === FORMULARIO, 'formularioDe de todo es el formulario')
-comprueba(MINIMO_DEL_FORMULARIO === 8, 'ocho obligatorias')
+comprueba(MINIMO_DEL_FORMULARIO === 11, 'once obligatorias')
 
 console.log(fallos === 0 ? '\nTODO BIEN' : `\n${fallos} FALLOS`)
 process.exit(fallos === 0 ? 0 : 1)

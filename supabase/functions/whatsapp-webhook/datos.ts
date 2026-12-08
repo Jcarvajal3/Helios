@@ -23,6 +23,11 @@ export type DatosDelPaciente = {
   state?: string
   city?: string
   address?: string
+  address_sector?: string
+  address_street?: string
+  address_building?: string
+  address_floor_apt?: string
+  address_reference?: string
   occupation?: string
 }
 
@@ -65,7 +70,12 @@ export const CAMPOS_DEL_FORMULARIO: Array<[Clave, string]> = [
   ['phone', 'Teléfono'],
   ['email', 'Correo'],
   ['state', 'Estado'],
-  ['address', 'Dirección'],
+  ['city', 'Ciudad o municipio'],
+  ['address_sector', 'Urbanización o sector'],
+  ['address_street', 'Calle o avenida'],
+  ['address_building', 'Edificio o casa'],
+  ['address_floor_apt', 'Piso / apartamento (si aplica)'],
+  ['address_reference', 'Punto de referencia (opcional)'],
   ['monto', 'Monto'],
   ['moneda', 'Moneda (dólares o euros)'],
   ['concepto', 'Concepto'],
@@ -106,6 +116,36 @@ const ETIQUETAS: Record<string, Clave> = {
   'correo electronico': 'email',
   estado: 'state',
   ciudad: 'city',
+  municipio: 'city',
+  'ciudad o municipio': 'city',
+  'ciudad municipio': 'city',
+  urbanizacion: 'address_sector',
+  sector: 'address_sector',
+  'urbanizacion o sector': 'address_sector',
+  'urbanizacion sector': 'address_sector',
+  zona: 'address_sector',
+  calle: 'address_street',
+  avenida: 'address_street',
+  'calle o avenida': 'address_street',
+  'calle avenida': 'address_street',
+  'calle o av': 'address_street',
+  edificio: 'address_building',
+  casa: 'address_building',
+  'edificio o casa': 'address_building',
+  'edificio casa': 'address_building',
+  residencia: 'address_building',
+  quinta: 'address_building',
+  piso: 'address_floor_apt',
+  apartamento: 'address_floor_apt',
+  apto: 'address_floor_apt',
+  'piso apartamento': 'address_floor_apt',
+  'piso o apartamento': 'address_floor_apt',
+  'piso y apartamento': 'address_floor_apt',
+  'piso apto': 'address_floor_apt',
+  'piso o apto': 'address_floor_apt',
+  'punto de referencia': 'address_reference',
+  'referencia de direccion': 'address_reference',
+  'referencia de la direccion': 'address_reference',
   direccion: 'address',
   ocupacion: 'occupation',
   monto: 'monto',
@@ -285,6 +325,9 @@ function vacio(): Acumulado {
   return { paciente: {}, monto: null, moneda: null, monedaDelMonto: null, concepto: null, atendido: null }
 }
 
+/** Respuestas que significan «no aplica» en campos opcionales de dirección. */
+const NO_APLICA = new Set(['', 'n a', 'na', 'no aplica', 'ninguno', 'ninguna', 'no', 'no tiene'])
+
 /** Pone un valor en su campo, normalizado como lo espera la base. */
 function asignar(a: Acumulado, clave: Clave, valor: string, etiquetaCruda = ''): void {
   if (clave === 'monto') {
@@ -298,7 +341,9 @@ function asignar(a: Acumulado, clave: Clave, valor: string, etiquetaCruda = ''):
   else if (clave === 'birth_date') a.paciente.birth_date = normalizarFecha(valor)
   else if (clave === 'sex') a.paciente.sex = normalizarSexo(valor)
   else if (clave === 'email') a.paciente.email = valor.toLowerCase()
-  else a.paciente[clave] = valor
+  else if (clave === 'address_floor_apt' || clave === 'address_reference') {
+    if (!NO_APLICA.has(normalizar(valor))) a.paciente[clave] = valor
+  } else a.paciente[clave] = valor
 }
 
 function cerrar(a: Acumulado): Lectura {
@@ -353,8 +398,8 @@ export function leerPorPosicion(t: string, claves: Clave[], minimo = claves.leng
 
 /**
  * Los obligatorios de un paciente nuevo (docs/00 §2.1), con su nombre para el
- * médico. La ciudad ya no se pide (2026-10-08), como en el panel: si el médico
- * la escribe, se lee y se guarda igual.
+ * médico. Desde el 2026-12-08 la dirección va desglosada para cobranza (piso /
+ * apartamento y punto de referencia son opcionales).
  */
 const OBLIGATORIOS: Array<[keyof DatosDelPaciente, string]> = [
   ['first_name', 'Nombres'],
@@ -364,8 +409,23 @@ const OBLIGATORIOS: Array<[keyof DatosDelPaciente, string]> = [
   ['phone', 'Teléfono'],
   ['email', 'Correo'],
   ['state', 'Estado'],
-  ['address', 'Dirección'],
+  ['city', 'Ciudad o municipio'],
+  ['address_sector', 'Urbanización o sector'],
+  ['address_street', 'Calle o avenida'],
+  ['address_building', 'Edificio o casa'],
 ]
+
+/** Compone una sola línea de dirección a partir de los campos desglosados (o usa `address`). */
+export function componerDireccionPaciente(p: DatosDelPaciente): string {
+  const base = [p.address_sector, p.address_street, p.address_building, p.address_floor_apt]
+    .map((x) => (x ?? '').trim())
+    .filter(Boolean)
+    .join(', ')
+  const ref = (p.address_reference ?? '').trim()
+  if (base && ref) return `${base} (Ref: ${ref})`
+  if (base || ref) return base || ref
+  return (p.address ?? '').trim()
+}
 
 /** Cuántas respuestas sin etiquetas valen como formulario completo: las obligatorias. */
 export const MINIMO_DEL_FORMULARIO = OBLIGATORIOS.length

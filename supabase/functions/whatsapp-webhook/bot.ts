@@ -46,6 +46,7 @@ import {
   FORMULARIO,
   MINIMO_DEL_FORMULARIO,
   bolivares,
+  componerDireccionPaciente,
   diaCorto,
   dinero,
   dineroEn,
@@ -696,7 +697,10 @@ export async function atenderAlPersonal({
 
   // ── Confirmado: la orden sale al paciente ─────────────────────────────
   async function enviarLaOrden(d: Datos) {
-    const paciente = d.nuevo ? { document: d.cedula, ...d.paciente } : { document: d.cedula }
+    const direccion = d.paciente ? componerDireccionPaciente(d.paciente) : ''
+    const paciente = d.nuevo
+      ? { document: d.cedula, ...d.paciente, ...(direccion ? { address: direccion } : {}) }
+      : { document: d.cedula }
     const r = await probar<Record<string, unknown>>('bot_create_charge', {
       p_phone: tel,
       p_patient: paciente,
@@ -844,7 +848,7 @@ export async function atenderAlPersonal({
           `Nacimiento: ${pac.birth_date} · Sexo: ${pac.sex}`,
           `Teléfono: ${pac.phone}  ← ahí le preguntamos si acepta`,
           `Correo: *${pac.email}*  ← ahí le llega el comprobante`,
-          `Dirección: ${[pac.address, pac.city, pac.state].filter(Boolean).join(', ')}`,
+          `Dirección: ${[componerDireccionPaciente(pac), pac.city, pac.state].filter(Boolean).join(', ')}`,
         ].join('\n')
       : [
           `*${d.nombre ?? d.cedula}* · ${d.cedula}`,

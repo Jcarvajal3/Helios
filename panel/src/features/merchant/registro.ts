@@ -812,7 +812,7 @@ export function pasoDelError(mensaje: string | undefined, esNuevo: boolean): Pas
   if (/monto|disponible/.test(m)) return 'monto'
   if (
     esNuevo &&
-    /mayor de edad|tel[eé]fono|correo|referencia|nombre|apellido|nacimiento|direcci[oó]n|ciudad|estado|sexo/.test(
+    /mayor de edad|tel[eé]fono|correo|referencia|nombre|apellido|nacimiento|direcci[oó]n|ciudad|municipio|urbanizaci[oó]n|sector|calle|avenida|edificio|casa|piso|apartamento|estado|sexo/.test(
       m,
     )
   ) {
