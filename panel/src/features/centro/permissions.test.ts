@@ -9,7 +9,6 @@ import type { CenterSection } from './permissions'
 import {
   COLUMNAS_VENTAS_CENTRO,
   leerCenterChargeDetail,
-  leerCenterCommissions,
   leerCenterContext,
   leerCenterDoctors,
   leerCenterOverview,
@@ -38,8 +37,6 @@ const todasLasSecciones: CenterSection[] = [
   'registrar',
   'medicos',
   'financiamientos',
-  'comisiones',
-  'comisiones-de-todos',
   'metricas',
   'contabilidad',
   'pagos',
@@ -57,14 +54,14 @@ for (const s of todasLasSecciones) {
 
 igual(
   todasLasSecciones.filter((s) => canSeeCenter(secretaria, s)),
-  ['registrar', 'medicos', 'financiamientos', 'comisiones', 'cuenta'],
-  'secretaria regular ve registro, especialistas, sus órdenes, sus comisiones y cuenta',
+  ['registrar', 'medicos', 'financiamientos', 'cuenta'],
+  'secretaria regular ve registro, especialistas, sus órdenes y cuenta',
 )
 
 igual(
   todasLasSecciones.filter((s) => canSeeCenter(soloRegistra, s)),
-  ['registrar', 'comisiones', 'cuenta'],
-  'secretaria que solo registra ve únicamente registro, comisiones y cuenta',
+  ['registrar', 'cuenta'],
+  'secretaria que solo registra ve únicamente registro y cuenta',
 )
 
 comprueba(!canSeeCenter(secretaria, 'pagos'), 'secretaria no ve pagos del centro')
@@ -90,7 +87,6 @@ igual(
     '/centro/registrar',
     '/centro/medicos',
     '/centro/financiamientos',
-    '/centro/comisiones',
     '/centro/pagos',
     '/centro/metricas',
     '/centro/personal',
@@ -101,14 +97,14 @@ igual(
 const navSecretaria = centerNavGroupsFor(secretaria).flatMap((g) => g.items.map((i) => i.path))
 igual(
   navSecretaria,
-  ['/centro/registrar', '/centro/medicos', '/centro/financiamientos', '/centro/comisiones'],
+  ['/centro/registrar', '/centro/medicos', '/centro/financiamientos'],
   'menú acotado para secretaria regular',
 )
 
 const navSoloRegistra = centerNavGroupsFor(soloRegistra).flatMap((g) => g.items.map((i) => i.path))
 igual(
   navSoloRegistra,
-  ['/centro/registrar', '/centro/comisiones'],
+  ['/centro/registrar'],
   'menú acotado para secretaria que solo registra',
 )
 
@@ -119,7 +115,7 @@ igual(
 )
 igual(
   centerBarraInferiorFor(soloRegistra).map((i) => i.path),
-  ['/centro/registrar', '/centro/comisiones'],
+  ['/centro/registrar'],
   'barra inferior móvil de soloRegistra',
 )
 
@@ -232,15 +228,6 @@ const rec = leerCenterRecurrence({
   buckets: { once: 15, twice: 3, three: 1, four_plus: 1 },
 })
 igual(rec.returningPct, 25, 'recurrencia calcula porcentaje correcto')
-
-const comm = leerCenterCommissions({
-  summary: { total_usd: '5.50', pending_usd: '2.50', paid_usd: '3.00', count: 11 },
-  by_staff: [{ user_id: 'u1', name: 'María', role: 'cajero', count: 11, total_usd: '5.50', pending_usd: '2.50', paid_usd: '3.00' }],
-  by_week: [{ week_start: '2026-12-07', count: 11, total_usd: '5.50', pending_usd: '2.50', paid_usd: '3.00' }],
-  by_doctor: [{ merchant_id: 'm1', doctor_name: 'Dra. Ana Lara', count: 11, total_usd: '5.50', pending_usd: '2.50', paid_usd: '3.00' }],
-})
-igual(comm.summary.totalUsd, 5.5, 'center_commissions lee resumen')
-igual(comm.byDoctor[0].doctorName, 'Dra. Ana Lara', 'center_commissions lee desglose por especialista')
 
 const outl = leerCenterSettlementOutlook({
   today_date: '2026-12-10',

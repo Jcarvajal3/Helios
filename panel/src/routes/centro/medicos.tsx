@@ -60,7 +60,7 @@ function MedicosRoute() {
       <EmptyState
         icon={<Lock size={48} />}
         title="Tu cuenta es solo para registrar"
-        description="Puedes registrar pagos en cuotas y consultar tus comisiones. La vista de especialistas la consultan la administración y las secretarias con historial."
+        description="Puedes registrar pagos en cuotas para los especialistas del centro. La vista de especialistas la consultan la administración y las secretarias con historial."
         action={
           <Link to="/centro/registrar" className={claseDeBoton('tonal', 'md')}>
             Ir a Nuevo pago en cuotas

@@ -7,14 +7,13 @@ import type { MerchantRole } from '@/features/auth/session'
  * **Administrador** y **Secretaria**.
  *
  * - **Administrador** (`gerente`): especialistas, órdenes de todo el centro,
- *   registro de pagos en cuotas, comisiones de todo el personal, métricas,
- *   descarga contable, lo que recibe el centro y gestión del personal.
+ *   registro de pagos en cuotas, métricas, descarga contable, lo que recibe el
+ *   centro y gestión del personal.
  * - **Secretaria** (`cajero`): registra pagos en cuotas para cualquier
- *   especialista activo, consulta los especialistas, las órdenes que registró
- *   ella y sus propias comisiones.
+ *   especialista activo, consulta los especialistas y las órdenes que registró
+ *   ella.
  * - **Secretaria que solo registra** (`cajero` + `soloRegistra`): registra
- *   pagos en cuotas y consulta sus propias comisiones; no ve el historial ni
- *   el resumen de órdenes.
+ *   pagos en cuotas; no ve el historial ni el resumen de órdenes.
  *
  * ⚠️ Esto es solo la UI. La barrera real está en la base (`center_*`,
  * `helios_assert_center_access`, `helios_assert_center_ve_el_historial`).
@@ -23,8 +22,6 @@ export type CenterSection =
   | 'registrar'
   | 'medicos'
   | 'financiamientos'
-  | 'comisiones'
-  | 'comisiones-de-todos'
   | 'metricas'
   | 'contabilidad'
   | 'pagos'
@@ -41,19 +38,17 @@ const SECTIONS_BY_ROLE: Record<MerchantRole, readonly CenterSection[]> = {
     'registrar',
     'medicos',
     'financiamientos',
-    'comisiones',
-    'comisiones-de-todos',
     'metricas',
     'contabilidad',
     'pagos',
     'personal',
     'cuenta',
   ],
-  cajero: ['registrar', 'medicos', 'financiamientos', 'comisiones', 'cuenta'],
+  cajero: ['registrar', 'medicos', 'financiamientos', 'cuenta'],
 }
 
 /** La secretaria que solo registra: sin historial ni resumen por especialista. */
-const SECTIONS_SOLO_REGISTRA: readonly CenterSection[] = ['registrar', 'comisiones', 'cuenta']
+const SECTIONS_SOLO_REGISTRA: readonly CenterSection[] = ['registrar', 'cuenta']
 
 export function canSeeCenter(acceso: CenterAcceso, section: CenterSection): boolean {
   const secciones =
@@ -73,7 +68,7 @@ export const CENTER_ROLE_LABEL: Record<MerchantRole, string> = {
 export const CENTER_ROL: Record<MerchantRole, { label: string; hace: string }> = {
   gerente: {
     label: 'Administrador',
-    hace: 've todo el centro médico: especialistas, pagos en cuotas, comisiones, métricas, pagos y personal',
+    hace: 've todo el centro médico: especialistas, pagos en cuotas, métricas, pagos y personal',
   },
   cajero: {
     label: 'Secretaria',
@@ -86,7 +81,7 @@ export const CENTER_ROLES: Array<{ value: MerchantRole; label: string }> = (
 ).map((value) => ({ value, label: CENTER_ROL[value].label }))
 
 export const CENTER_HACE_SOLO_REGISTRA =
-  'registra pagos en cuotas y consulta sus comisiones, sin ver el historial ni los montos de otros registros'
+  'registra pagos en cuotas sin ver el historial ni los montos de otros registros'
 
 export function queHaceEnCentro(acceso: CenterAcceso): string {
   return acceso.role === 'cajero' && acceso.soloRegistra

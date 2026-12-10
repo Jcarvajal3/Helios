@@ -246,7 +246,6 @@ function RegistrarCentro({ center }: { center: CenterContext }) {
       void queryClient.invalidateQueries({ queryKey: ['center-transactions'] })
       void queryClient.invalidateQueries({ queryKey: ['center-transactions-summary'] })
       void queryClient.invalidateQueries({ queryKey: ['center-doctors'] })
-      void queryClient.invalidateQueries({ queryKey: ['center-commissions'] })
     },
   })
 

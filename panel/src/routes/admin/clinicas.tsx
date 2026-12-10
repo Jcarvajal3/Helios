@@ -47,7 +47,7 @@ type LocalesSearch = {
 }
 
 export const Route = createFileRoute('/admin/clinicas')({
-  staticData: { title: 'Clínicas', width: 'wide' },
+  staticData: { title: 'Médicos', width: 'wide' },
   // En Helios Lite, «Médicos y centros» de la maqueta (`lite/PersonasLite`).
   component: conLite(LocalesPage, ClinicasLite),
   validateSearch: (search: Record<string, unknown>): LocalesSearch => ({

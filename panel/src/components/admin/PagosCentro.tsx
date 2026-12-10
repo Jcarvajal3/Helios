@@ -169,9 +169,10 @@ export function PaginaPagosCentro({
                     label: 'Sale hoy (con lo atrasado)',
                     info: 'Suma de las liquidaciones que toca pagar hoy a los especialistas del centro, más lo atrasado de días anteriores.',
                     value: formatUsd(outlook.nextRunUsd),
-                    hint: outlook.desgloseHoy
-                      ? `Consultas ${formatUsd(outlook.desgloseHoy.consultasUsd)} + Comisiones del personal ${formatUsd(outlook.desgloseHoy.comisionesUsd)}`
-                      : undefined,
+                    hint:
+                      outlook.desgloseHoy && outlook.desgloseHoy.comisionesUsd > 0.005
+                        ? `Consultas ${formatUsd(outlook.desgloseHoy.consultasUsd)} + Comisiones ${formatUsd(outlook.desgloseHoy.comisionesUsd)}`
+                        : undefined,
                   },
                   {
                     label: 'De eso, de días anteriores',
@@ -185,7 +186,9 @@ export function PaginaPagosCentro({
                     info: 'Siguiente día después de hoy con pagos previstos para el centro.',
                     value: proximo ? formatUsd(proximo.usd) : '—',
                     hint: proximo
-                      ? `Consultas ${formatUsd(proximo.consultasUsd)} + Comisiones del personal ${formatUsd(proximo.comisionesUsd)}`
+                      ? proximo.comisionesUsd > 0.005
+                        ? `Consultas ${formatUsd(proximo.consultasUsd)} + Comisiones ${formatUsd(proximo.comisionesUsd)}`
+                        : `Consultas ${formatUsd(proximo.consultasUsd)}`
                       : 'No hay nada más adelante',
                   },
                   {
@@ -986,10 +989,11 @@ function ModalRegistrarTransferenciaCentro({
             {cuantas} {cuantas === 1 ? 'liquidación' : 'liquidaciones'} · {especialistasCount}{' '}
             {especialistasCount === 1 ? 'especialista' : 'especialistas'}
             {adelantos.length > 0 && ` (${adelantos.length} por adelantado)`}
-            <span className="block type-panel-caption">
-              Consultas {formatUsd(desglose.consultasUsd)} + Comisiones del personal{' '}
-              {formatUsd(desglose.comisionesUsd)}
-            </span>
+            {desglose.comisionesUsd > 0.005 && (
+              <span className="block type-panel-caption">
+                Consultas {formatUsd(desglose.consultasUsd)} + Comisiones {formatUsd(desglose.comisionesUsd)}
+              </span>
+            )}
           </span>
           <span className="text-right">
             <span className="block type-panel-figure text-on-surface">{formatUsd(dolares)}</span>

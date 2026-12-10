@@ -726,10 +726,13 @@ begin
   -- =========================================================================
   -- 4. Registro de órdenes por personal del centro y las 12 RPCs `center_*`
   -- =========================================================================
-  -- Fijar comisiones del personal en $1,00 para Centro A y $0 para Doctor 3
-  -- (para que los montos sean 100% deterministas).
+  -- Aunque el término del médico tenga $1,00, pertenecer a un centro médico fuerza comisión $0.
   update public.merchant_terms set staff_commission_usd = 1.00 where merchant_id in (v_doc1, v_doc2);
   update public.merchant_terms set staff_commission_usd = 0.00 where merchant_id = v_doc3;
+  if public.helios_staff_commission_for(v_doc1, v_hoy) <> 0
+     or public.helios_staff_commission_for(v_doc2, v_hoy) <> 0 then
+    raise exception '4. helios_staff_commission_for debía devolver 0 para médicos de un centro médico';
+  end if;
 
   v_pac1 := jsonb_build_object(
     'document', 'V71000001', 'first_name', 'María', 'last_name', 'Silva',
@@ -848,7 +851,7 @@ begin
      or (v_res->>'total_sale_usd')::numeric <> 230
      or (v_res->>'total_sale_usd_part')::numeric <> 140
      or (v_res->>'total_sale_eur')::numeric <> 80
-     or (v_res->>'total_commissions_usd')::numeric <> 3
+     or (v_res->>'total_commissions_usd')::numeric <> 0
      or jsonb_array_length(v_res->'por_medico') <> 2
      or jsonb_array_length(v_res->'por_personal') <> 3 then
     raise exception '4d.3 center_transactions_summary inesperado: %', v_res;
@@ -900,31 +903,29 @@ begin
     raise exception '4d.8 center_sales_export inesperado (no debe incluir Comisión Helios): %', v_res;
   end if;
 
-  -- (9) center_commissions & (10) center_commission_items
-  v_res := public.center_commissions(v_center_a, v_hoy, v_hoy, null);
-  if (v_res->'summary'->>'count')::int <> 3
-     or (v_res->'summary'->>'total_usd')::numeric <> 3
-     or jsonb_array_length(v_res->'by_staff') <> 3
-     or jsonb_array_length(v_res->'by_doctor') <> 2 then
-    raise exception '4d.9 center_commissions (gerente) inesperado: %', v_res;
+  -- (9) Verificar que centros médicos NO generan comisiones ni exponen center_commissions*
+  if exists (select 1 from public.staff_commissions where merchant_id in (v_doc1, v_doc2)) then
+    raise exception '4d.9 Los médicos de un centro médico no deben generar staff_commissions';
   end if;
-  v_res := public.center_commission_items(v_center_a, v_hoy, v_hoy, null, null);
-  if jsonb_array_length(v_res) <> 3 then
-    raise exception '4d.10 center_commission_items (gerente) debía devolver 3 ítems: %', v_res;
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('center_commissions', 'center_commission_items')
+  ) then
+    raise exception '4d.9 center_commissions / center_commission_items debían estar eliminadas';
   end if;
 
-  -- (11) center_settlement_outlook & (12) center_payout_history
+  -- (10) center_settlement_outlook & center_payout_history
   v_res := public.center_settlement_outlook(v_center_a);
-  if (v_res->>'total_pending_usd')::numeric <> 233
+  if (v_res->>'total_pending_usd')::numeric <> 230
      or jsonb_array_length(v_res->'por_medico') <> 2 then
-    raise exception '4d.11 center_settlement_outlook inicial inesperado: %', v_res;
+    raise exception '4d.10 center_settlement_outlook inicial inesperado: %', v_res;
   end if;
   v_res := public.center_payout_history(v_center_a, 50);
   if jsonb_array_length(v_res->'payouts') <> 0 then
-    raise exception '4d.12 center_payout_history inicial debía venir sin pagos: %', v_res;
+    raise exception '4d.10 center_payout_history inicial debía venir sin pagos: %', v_res;
   end if;
 
-  -- 4e. Probar roles `cajero` regular y `cajero + solo_registra` sobre las 12 RPCs
+  -- 4e. Probar roles `cajero` regular y `cajero + solo_registra` sobre las RPCs del centro
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_cajero_a::text, 'role', 'authenticated')::text, true);
 
@@ -938,10 +939,6 @@ begin
   v_res := public.center_charge_detail(v_center_a, v_ch2);
   if (v_res->>'is_gerente')::boolean or jsonb_typeof(v_res->'merchant_net_usd') <> 'null' then
     raise exception '4e. center_charge_detail (cajero) expuso datos de gerente: %', v_res;
-  end if;
-  if (public.center_commissions(v_center_a)->>'summary')::jsonb->>'count' <> '1'
-     or jsonb_array_length(public.center_commission_items(v_center_a)) <> 1 then
-    raise exception '4e. cajero regular debía ver solo su comisión';
   end if;
 
   -- Cajero no accede a métricas/exportación/pagos (42501)
@@ -958,14 +955,12 @@ begin
   v_failed := false; begin perform public.center_payout_history(v_center_a); exception when sqlstate '42501' then v_failed := true; end;
   if not v_failed then raise exception '4e. cajero accedió a center_payout_history'; end if;
 
-  -- Secretaria solo_registra: sí lista médicos y ve sus comisiones; 42501 en historial/detalle/métricas/pagos
+  -- Secretaria solo_registra: sí lista médicos; 42501 en historial/detalle/métricas/pagos
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_solo_a::text, 'role', 'authenticated')::text, true);
 
-  if jsonb_array_length(public.center_doctors(v_center_a)) <> 2
-     or (public.center_commissions(v_center_a)->'summary'->>'count')::int <> 1
-     or jsonb_array_length(public.center_commission_items(v_center_a)) <> 1 then
-    raise exception '4e. solo_registra debía listar médicos y ver su propia comisión';
+  if jsonb_array_length(public.center_doctors(v_center_a)) <> 2 then
+    raise exception '4e. solo_registra debía listar médicos';
   end if;
   v_failed := false; begin perform public.center_transactions(v_center_a); exception when sqlstate '42501' then v_failed := true; end;
   if not v_failed then raise exception '4e. solo_registra accedió a center_transactions'; end if;
@@ -996,10 +991,6 @@ begin
   if not v_failed then raise exception '4f. gerente B filtró center_recurrence(B) con Doctor 1 de A'; end if;
   v_failed := false; begin perform public.center_sales_export(v_center_b, v_hoy, v_hoy, v_doc1); exception when sqlstate '42501' then v_failed := true; end;
   if not v_failed then raise exception '4f. gerente B filtró center_sales_export(B) con Doctor 1 de A'; end if;
-  v_failed := false; begin perform public.center_commissions(v_center_b, null, null, v_doc1); exception when sqlstate '42501' then v_failed := true; end;
-  if not v_failed then raise exception '4f. gerente B filtró center_commissions(B) con Doctor 1 de A'; end if;
-  v_failed := false; begin perform public.center_commission_items(v_center_b, null, null, null, v_doc1); exception when sqlstate '42501' then v_failed := true; end;
-  if not v_failed then raise exception '4f. gerente B filtró center_commission_items(B) con Doctor 1 de A'; end if;
   v_failed := false; begin perform public.center_settlement_outlook(v_center_a); exception when sqlstate '42501' then v_failed := true; end;
   if not v_failed then raise exception '4f. gerente B accedió a center_settlement_outlook(A)'; end if;
   v_failed := false; begin perform public.center_payout_history(v_center_a); exception when sqlstate '42501' then v_failed := true; end;
@@ -1050,11 +1041,11 @@ begin
   select x into v_row2 from jsonb_array_elements(v_res) x where x->>'entity_type' = 'merchant' and (x->>'merchant_id')::uuid = v_doc3;
   if v_row is null or v_row2 is null
      or (v_row->>'doctors_count')::int <> 2
-     or (v_row->>'accrued_usd')::numeric <> 118
+     or (v_row->>'accrued_usd')::numeric <> 115
      or (v_row->>'upcoming_usd')::numeric <> 115
-     or (v_row->>'total_pending_usd')::numeric <> 233
+     or (v_row->>'total_pending_usd')::numeric <> 230
      or (v_row->>'consultas_usd')::numeric <> 115
-     or (v_row->>'comisiones_usd')::numeric <> 3
+     or (v_row->>'comisiones_usd')::numeric <> 0
      or (v_row->>'next_run_eur')::numeric <> 40
      or (v_row2->>'accrued_usd')::numeric <> 30 then
     raise exception '5a. admin_merchant_payables consolidado inesperado: centro=% / indep=%', v_row, v_row2;
@@ -1074,8 +1065,8 @@ begin
   select x into v_row2 from jsonb_array_elements(v_res) x where x->>'entity_type' = 'merchant' and (x->>'merchant_id')::uuid = v_doc3;
   if v_row is null or v_row2 is null
      or (v_row->>'doctors_count')::int <> 2
-     or (v_row->>'pendiente_usd')::numeric <> 118
-     or (v_row->>'lineas')::int <> 6
+     or (v_row->>'pendiente_usd')::numeric <> 115
+     or (v_row->>'lineas')::int <> 3
      or (v_row2->>'pendiente_usd')::numeric <> 30 then
     raise exception '5a. admin_run_payables consolidado inesperado: centro=% / indep=%', v_row, v_row2;
   end if;
@@ -1085,9 +1076,9 @@ begin
   if (v_res->'center'->>'id')::uuid <> v_center_a
      or v_res->'payout_account'->>'account_number' <> '01340000000000009011'
      or jsonb_array_length(v_res->'doctors') <> 2
-     or jsonb_array_length(v_res->'settlements') <> 6
+     or jsonb_array_length(v_res->'settlements') <> 3
      or jsonb_array_length(v_res->'upcoming') <> 3
-     or (v_res->'outlook'->>'accrued_usd')::numeric <> 118
+     or (v_res->'outlook'->>'accrued_usd')::numeric <> 115
      or (v_res->'outlook'->>'upcoming_usd')::numeric <> 115 then
     raise exception '5b. admin_center_payables_detail inesperado: %', v_res;
   end if;
@@ -1155,8 +1146,8 @@ begin
     raise exception '5d. admin_report_center_payout aceptó adelantar una mitad de un médico ajeno al centro';
   end if;
 
-  -- 5e. Pago consolidado 2: todas las abiertas de Centro A ($98) + adelanto 2da mitad de v_ch3 ($20) + sobrepago $10 saldo_usd = $128
-  --     Bolívares esperados: USD ($73 * 800 = 58.400) + EUR (€40 * 900 = 36.000) + saldo ($10 * 800 = 8.000) = Bs 102.400,00
+  -- 5e. Pago consolidado 2: todas las abiertas de Centro A ($95) + adelanto 2da mitad de v_ch3 ($20) + sobrepago $10 saldo_usd = $125
+  --     Bolívares esperados: USD ($70 * 800 = 56.000) + EUR (€40 * 900 = 36.000) + saldo ($10 * 800 = 8.000) = Bs 100.000,00
   reset role;
   select array_agg(s.id order by s.due_date, s.id) into v_s_ids_a
   from public.settlements s
@@ -1173,7 +1164,7 @@ begin
     p_settlement_ids => v_s_ids_a,
     p_method         => 'transferencia',
     p_reference      => 'CP-FULL-2',
-    p_amount_usd     => 128,
+    p_amount_usd     => 125,
     p_paid_on        => v_hoy,
     p_note           => 'Pago consolidado con adelanto y saldo',
     p_adelantos      => jsonb_build_array(jsonb_build_object('charge_id', v_ch3, 'due_date', v_d2))
@@ -1183,14 +1174,14 @@ begin
   if not (v_res->>'ok')::boolean
      or (v_res->>'doctors_count')::int <> 2
      or (v_res->>'adelantadas')::int <> 1
-     or (v_res->>'settlements')::int <> 7
-     or (v_res->>'amount_usd')::numeric <> 128
+     or (v_res->>'settlements')::int <> 4
+     or (v_res->>'amount_usd')::numeric <> 125
      or (v_res->>'consultas_usd')::numeric <> 115
-     or (v_res->>'comisiones_usd')::numeric <> 3
+     or (v_res->>'comisiones_usd')::numeric <> 0
      or (v_res->>'excedente_usd')::numeric <> 10
      or (v_res->>'saldo_transferencia_usd')::numeric <> 10
      or (v_res->>'amount_eur')::numeric <> 40
-     or (v_res->>'amount_ves')::numeric <> 102400.00
+     or (v_res->>'amount_ves')::numeric <> 100000.00
      or jsonb_array_length(v_res->'merchant_payouts') <> 2 then
     raise exception '5e. pago consolidado 2 inesperado: %', v_res;
   end if;
@@ -1202,8 +1193,8 @@ begin
 
   -- Comprobar tabla center_payouts, merchant_payouts hijos y cuadre de bolívares
   select * into v_cp from public.center_payouts where id = v_cp_full;
-  if v_cp.amount_usd <> 128 or v_cp.consultas_usd <> 115 or v_cp.comisiones_usd <> 3
-     or v_cp.saldo_usd <> 10 or v_cp.amount_ves <> 102400.00 then
+  if v_cp.amount_usd <> 125 or v_cp.consultas_usd <> 115 or v_cp.comisiones_usd <> 0
+     or v_cp.saldo_usd <> 10 or v_cp.amount_ves <> 100000.00 then
     raise exception '5e. fila center_payouts no cuadra: %', to_jsonb(v_cp);
   end if;
 
@@ -1211,7 +1202,7 @@ begin
     into v_n, v_sum, v_sum_ves
   from public.merchant_payouts
   where center_payout_id = v_cp_full;
-  if v_n <> 2 or v_sum <> 128 or v_sum_ves <> 102400.00 then
+  if v_n <> 2 or v_sum <> 125 or v_sum_ves <> 100000.00 then
     raise exception '5e. las filas hijas en merchant_payouts no suman lo del centro: n=%, usd=%, ves=%', v_n, v_sum, v_sum_ves;
   end if;
 
@@ -1254,7 +1245,7 @@ begin
   v_res := public.admin_center_payout_detail(v_cp_full);
   if (v_res->'center'->>'id')::uuid <> v_center_a
      or jsonb_array_length(v_res->'by_doctor') <> 2
-     or jsonb_array_length(v_res->'items') <> 7
+     or jsonb_array_length(v_res->'items') <> 4
      or (v_res->>'saldo_usd')::numeric <> 10 then
     raise exception '5e. admin_center_payout_detail inesperado: %', v_res;
   end if;
@@ -1275,7 +1266,7 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_gerente_a::text, 'role', 'authenticated')::text, true);
   v_res := public.center_settlement_outlook(v_center_a);
-  if (v_res->>'paid_total_usd')::numeric <> 148
+  if (v_res->>'paid_total_usd')::numeric <> 145
      or (v_res->>'accrued_usd')::numeric <> 0
      or (v_res->>'upcoming_usd')::numeric <> 95 then
     raise exception '5e. center_settlement_outlook tras pagos inesperado: %', v_res;

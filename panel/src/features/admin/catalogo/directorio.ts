@@ -55,7 +55,7 @@ export const directorio = [
   {
     tipo: 'pantalla',
     id: 'locales',
-    titulo: 'Clínicas',
+    titulo: 'Médicos',
     descripcion: 'Las clínicas aliadas, con lo financiado (sin comisión), lo que se les debe, sus condiciones y su personal.',
     espacio: 'directorio',
     sinonimos: [

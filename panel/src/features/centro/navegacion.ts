@@ -3,7 +3,6 @@ import {
   Building2,
   FilePlus2,
   FileText,
-  HandCoins,
   Landmark,
   Stethoscope,
   UserCog,
@@ -21,8 +20,8 @@ type CenterNavGroup = { title?: string; items: CenterNavItem[] }
  * Navegación del panel del centro médico (`/centro/*`).
  *
  * Mantiene el mismo lenguaje de recepción que el panel del especialista:
- * registrar primero, luego especialistas, órdenes registradas, comisiones,
- * ingresos consolidados, métricas y personal.
+ * registrar primero, luego especialistas, órdenes registradas, ingresos
+ * consolidados, métricas y personal.
  */
 export const centerNavGroups: CenterNavGroup[] = [
   {
@@ -48,12 +47,6 @@ export const centerNavGroups: CenterNavGroup[] = [
         icon: FileText,
         section: 'financiamientos',
         corto: 'Cuotas',
-      },
-      {
-        label: 'Comisiones',
-        path: '/centro/comisiones',
-        icon: HandCoins,
-        section: 'comisiones',
       },
       {
         label: 'Lo que recibo',
@@ -99,7 +92,6 @@ const PREFERENCIA_EN_LA_BARRA: ReadonlyArray<string> = [
   '/centro/registrar',
   '/centro/medicos',
   '/centro/financiamientos',
-  '/centro/comisiones',
 ]
 
 const HUECOS_DE_LA_BARRA = 3

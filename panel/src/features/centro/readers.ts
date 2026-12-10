@@ -1,7 +1,6 @@
 import { leerMoneda } from '@/components/ui'
 import type { Moneda } from '@/components/ui'
 import type { MerchantRole } from '@/features/auth/session'
-import type { EstadoDeComision } from '@/features/merchant/comisiones'
 import {
   leerDetalle,
   leerFilaDeFinanciamiento,
@@ -413,125 +412,7 @@ export const COLUMNAS_VENTAS_CENTRO: Array<CsvColumn<CenterSalesExportRow>> = [
 export const QUE_LLEVA_CENTRO =
   'El detalle de pagos en cuotas del centro médico: especialista, orden, fecha operativa, moneda, monto de consulta en moneda original y equivalente en dólares, concepto, paciente con cédula enmascarada, quien lo registró y canal. Sin incluir la Comisión Helios que paga el paciente.'
 
-// ── 9. Comisiones (`center_commissions`) ───────────────────────────────────
-
-export type CenterCommissionsSummary = {
-  totalUsd: number
-  pendingUsd: number
-  paidUsd: number
-  count: number
-}
-
-export type CenterCommissionByStaff = {
-  userId: string
-  name: string
-  role: MerchantRole | null
-  count: number
-  totalUsd: number
-  pendingUsd: number
-  paidUsd: number
-}
-
-export type CenterCommissionByWeek = {
-  weekStart: string
-  count: number
-  totalUsd: number
-  pendingUsd: number
-  paidUsd: number
-}
-
-export type CenterCommissionByDoctor = {
-  merchantId: string
-  doctorName: string
-  count: number
-  totalUsd: number
-  pendingUsd: number
-  paidUsd: number
-}
-
-export type CenterCommissions = {
-  summary: CenterCommissionsSummary
-  byStaff: CenterCommissionByStaff[]
-  byWeek: CenterCommissionByWeek[]
-  byDoctor: CenterCommissionByDoctor[]
-}
-
-export function leerCenterCommissions(v: unknown): CenterCommissions {
-  const r = comoFila(v)
-  const s = comoFila(r.summary)
-  return {
-    summary: {
-      totalUsd: numero(s.total_usd),
-      pendingUsd: numero(s.pending_usd),
-      paidUsd: numero(s.paid_usd),
-      count: numero(s.count),
-    },
-    byStaff: filas(r.by_staff).map((x) => ({
-      userId: texto(x.user_id),
-      name: textoONulo(x.name) ?? 'Sin nombre',
-      role: leerRol(x.role),
-      count: numero(x.count),
-      totalUsd: numero(x.total_usd),
-      pendingUsd: numero(x.pending_usd),
-      paidUsd: numero(x.paid_usd),
-    })),
-    byWeek: filas(r.by_week).map((x) => ({
-      weekStart: texto(x.week_start),
-      count: numero(x.count),
-      totalUsd: numero(x.total_usd),
-      pendingUsd: numero(x.pending_usd),
-      paidUsd: numero(x.paid_usd),
-    })),
-    byDoctor: filas(r.by_doctor).map((x) => ({
-      merchantId: texto(x.merchant_id),
-      doctorName: textoONulo(x.doctor_name) ?? 'Especialista',
-      count: numero(x.count),
-      totalUsd: numero(x.total_usd),
-      pendingUsd: numero(x.pending_usd),
-      paidUsd: numero(x.paid_usd),
-    })),
-  }
-}
-
-// ── 10. Ítems de comisión (`center_commission_items`) ──────────────────────
-
-const ESTADOS_COMISION: readonly EstadoDeComision[] = ['devengada', 'pagada', 'revertida']
-
-export type CenterCommissionItem = {
-  id: string
-  chargeId: string
-  orderNumber: number
-  merchantId: string
-  doctorName: string
-  businessDate: string
-  staffUserId: string
-  staffName: string
-  amountUsd: number
-  status: EstadoDeComision | null
-  concept: string | null
-  payDate: string | null
-  paidOn: string | null
-}
-
-export function leerCenterCommissionItems(v: unknown): CenterCommissionItem[] {
-  return filas(v).map((r) => ({
-    id: texto(r.id),
-    chargeId: texto(r.charge_id),
-    orderNumber: numero(r.order_number),
-    merchantId: texto(r.merchant_id),
-    doctorName: textoONulo(r.doctor_name) ?? 'Especialista',
-    businessDate: texto(r.business_date),
-    staffUserId: texto(r.staff_user_id),
-    staffName: textoONulo(r.staff_name) ?? 'Sin nombre',
-    amountUsd: numero(r.amount_usd),
-    status: ESTADOS_COMISION.find((e) => e === r.status) ?? null,
-    concept: textoONulo(r.concept),
-    payDate: textoONulo(r.pay_date),
-    paidOn: textoONulo(r.paid_on),
-  }))
-}
-
-// ── 11. Previsión de pagos (`center_settlement_outlook`) ───────────────────
+// ── 9. Previsión de pagos (`center_settlement_outlook`) ────────────────────
 
 export type CenterOutlookDoctor = {
   merchantId: string

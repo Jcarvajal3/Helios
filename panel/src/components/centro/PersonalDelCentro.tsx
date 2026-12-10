@@ -81,8 +81,7 @@ export function PersonalDelCentro({ centerId }: { centerId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose type-panel-body text-on-surface-variant">
           Quién puede entrar al panel de este centro médico y qué puede hacer dentro. Cada cuenta
-          es personal: por ella se sabe quién registró cada pago en cuotas y a quién corresponden
-          sus comisiones.
+          es personal: por ella se sabe quién registró cada pago en cuotas.
         </p>
         <Button size="md" onClick={() => setAnadiendo(true)}>
           <UserPlus size={16} aria-hidden />
@@ -291,7 +290,7 @@ function CasillaSoloRegistra({
       />
       <p className="mt-1 pl-7 type-panel-body text-on-surface-variant">
         {checked
-          ? 'No verá la pestaña Pagos en cuotas ni el listado de especialistas: solo registrará órdenes y consultará sus comisiones.'
+          ? 'No verá la pestaña Pagos en cuotas ni el listado de especialistas: solo registrará órdenes.'
           : 'Verá el listado de especialistas y las órdenes que ella misma registró.'}
       </p>
     </div>
@@ -636,7 +635,7 @@ function Baja({
       detail={
         <p className="type-panel-body leading-5 text-on-surface-variant">
           La cuenta no se borra: las órdenes que registró siguen conservando su nombre en el
-          historial y en las comisiones. Si vuelve, se puede dar de alta otra vez.
+          historial. Si vuelve, se puede dar de alta otra vez.
         </p>
       }
       confirmLabel="Dar de baja"

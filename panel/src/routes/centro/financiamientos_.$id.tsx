@@ -25,7 +25,6 @@ import {
   formatDay,
   formatMoneda,
   formatTime,
-  formatUsd,
 } from '@/components/ui'
 import { fetchCenterChargeDetail } from '@/features/centro/api'
 import type { CenterChargeDetail } from '@/features/centro/api'
@@ -232,19 +231,6 @@ function Resumen({ f }: { f: CenterChargeDetail }) {
         concepto={f.concept}
         conInicial={f.downPaymentPct > 0}
       />
-
-      {f.staffCommissionUsd !== null && (
-        <div className="flex items-baseline justify-between gap-4 rounded-panel-card bg-panel-raised px-4 py-3 type-panel-body">
-          <span className="text-on-surface-variant">
-            Comisión de {f.commissionStaffName ?? f.registeredBy ?? 'quien lo registró'}
-            <span className="block type-panel-caption text-panel-muted">
-              Se transfiere al centro junto con la primera mitad de la consulta, a los 8 días,
-              aparte del monto de la consulta.
-            </span>
-          </span>
-          <span className="tabular-nums text-on-surface">{formatUsd(f.staffCommissionUsd)}</span>
-        </div>
-      )}
 
       {f.voidReason && (
         <p className="rounded-panel-control bg-panel-control p-3 type-panel-body italic text-on-surface-variant">

@@ -51,10 +51,10 @@ function CentroPagosRoute() {
       <EmptyState
         icon={<Lock size={48} />}
         title="Esto lo ve el administrador"
-        description="Lo que Helios le transfiere al centro médico es información de la administración. Tus comisiones están en Comisiones."
+        description="Lo que Helios le transfiere al centro médico es información de la administración."
         action={
-          <Link to="/centro/comisiones" className="type-panel-control underline underline-offset-2">
-            Ir a Comisiones
+          <Link to="/centro/registrar" className="type-panel-control underline underline-offset-2">
+            Ir a Nuevo pago en cuotas
           </Link>
         }
       />
@@ -90,7 +90,7 @@ function PagosDelCentro({ center }: { center: CenterContext }) {
           value={formatUsd(p?.nextRunUsd ?? 0)}
           hint={
             p
-              ? `${CONCEPTO.consultas} ${formatUsd(p.nextRunConsultasUsd)} · comisiones ${formatUsd(p.nextRunComisionesUsd)} · ${diaDeLaSemana(p.nextRunDate)} ${formatDay(p.nextRunDate)}`
+              ? `${CONCEPTO.consultas} · ${diaDeLaSemana(p.nextRunDate)} ${formatDay(p.nextRunDate)}`
               : undefined
           }
           estado={estadoDeConsulta(prevision)}
@@ -128,25 +128,11 @@ function PagosDelCentro({ center }: { center: CenterContext }) {
           <NoSePudoLeer onReintentar={() => void prevision.refetch()} />
         )}
         {p && (
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid gap-3 sm:grid-cols-1">
             <div className="rounded-panel-card bg-panel-raised px-4 py-3">
               <dt className="type-panel-caption text-panel-muted">{CONCEPTO.consultas}</dt>
               <dd className="type-panel-section tabular-nums text-on-surface">
                 {formatUsd(p.accruedConsultasUsd)}
-              </dd>
-            </div>
-            <div className="rounded-panel-card bg-panel-raised px-4 py-3">
-              <dt className="type-panel-caption text-panel-muted">
-                {CONCEPTO.comisiones} ·{' '}
-                <Link
-                  to="/centro/comisiones"
-                  className="underline underline-offset-2 hover:text-on-surface"
-                >
-                  ver por persona
-                </Link>
-              </dt>
-              <dd className="type-panel-section tabular-nums text-on-surface">
-                {formatUsd(p.accruedComisionesUsd)}
               </dd>
             </div>
           </dl>
@@ -157,8 +143,7 @@ function PagosDelCentro({ center }: { center: CenterContext }) {
         Helios le transfiere al centro médico <strong>todos los días</strong> en un solo pago
         consolidado por todos sus especialistas. Cada orden llega en dos mitades: la primera{' '}
         <strong>a los 8 días</strong> de la consulta y la segunda <strong>a los 15 días</strong>,{' '}
-        <strong>haya pagado o no el paciente</strong>. Con la primera mitad van las comisiones de
-        quien registró cada orden.
+        <strong>haya pagado o no el paciente</strong>.
       </p>
 
       {/* ── Por especialista ──────────────────────────────────────────── */}
@@ -280,7 +265,6 @@ function PagosDelCentro({ center }: { center: CenterContext }) {
                 'Método',
                 'Referencia',
                 CONCEPTO.consultas,
-                CONCEPTO.comisiones,
                 'Total',
               ]}
             >
@@ -322,7 +306,6 @@ function FilaDeTransferenciaCentro({ t }: { t: CenterPayout }) {
         <Td className="font-semibold">{MEDIO_DE_PAGO[t.method] ?? t.method}</Td>
         <Td className="text-on-surface-variant">{t.reference ?? '—'}</Td>
         <Td className="tabular-nums">{formatUsd(t.consultasUsd)}</Td>
-        <Td className="tabular-nums">{formatUsd(t.comisionesUsd)}</Td>
         <Td className="font-semibold tabular-nums">
           {formatUsd(t.amountUsd)}
           {t.amountEur !== null && t.amountEur > 0 && (
@@ -341,7 +324,7 @@ function FilaDeTransferenciaCentro({ t }: { t: CenterPayout }) {
       {abierta && (
         <tr>
           <Td
-            colSpan={7}
+            colSpan={6}
             className="border-b border-panel-hairline bg-panel-raised/50 px-6 pt-3 pb-4"
           >
             {t.items.length === 0 ? (

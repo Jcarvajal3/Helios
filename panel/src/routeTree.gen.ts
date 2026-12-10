@@ -59,7 +59,6 @@ import { Route as AdminSeguimientoRouteImport } from './routes/admin/seguimiento
 import { Route as AdminWhatsappRouteImport } from './routes/admin/whatsapp'
 import { Route as ApiIndexnowRouteImport } from './routes/api.indexnow'
 import { Route as CentroIndexRouteImport } from './routes/centro/index'
-import { Route as CentroComisionesRouteImport } from './routes/centro/comisiones'
 import { Route as CentroCuentaRouteImport } from './routes/centro/cuenta'
 import { Route as CentroFinanciamientosRouteImport } from './routes/centro/financiamientos'
 import { Route as CentroMedicosRouteImport } from './routes/centro/medicos'
@@ -344,11 +343,6 @@ const CentroIndexRoute = CentroIndexRouteImport.update({
   path: '/',
   getParentRoute: () => CentroRoute,
 } as any)
-const CentroComisionesRoute = CentroComisionesRouteImport.update({
-  id: '/comisiones',
-  path: '/comisiones',
-  getParentRoute: () => CentroRoute,
-} as any)
 const CentroCuentaRoute = CentroCuentaRouteImport.update({
   id: '/cuenta',
   path: '/cuenta',
@@ -572,7 +566,6 @@ export interface FileRoutesByFullPath {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
-  '/centro/comisiones': typeof CentroComisionesRoute
   '/centro/cuenta': typeof CentroCuentaRoute
   '/centro/financiamientos': typeof CentroFinanciamientosRoute
   '/centro/medicos': typeof CentroMedicosRoute
@@ -655,7 +648,6 @@ export interface FileRoutesByTo {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
-  '/centro/comisiones': typeof CentroComisionesRoute
   '/centro/cuenta': typeof CentroCuentaRoute
   '/centro/financiamientos': typeof CentroFinanciamientosRoute
   '/centro/medicos': typeof CentroMedicosRoute
@@ -743,7 +735,6 @@ export interface FileRoutesById {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
-  '/centro/comisiones': typeof CentroComisionesRoute
   '/centro/cuenta': typeof CentroCuentaRoute
   '/centro/financiamientos': typeof CentroFinanciamientosRoute
   '/centro/medicos': typeof CentroMedicosRoute
@@ -831,7 +822,6 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
-    | '/centro/comisiones'
     | '/centro/cuenta'
     | '/centro/financiamientos'
     | '/centro/medicos'
@@ -914,7 +904,6 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
-    | '/centro/comisiones'
     | '/centro/cuenta'
     | '/centro/financiamientos'
     | '/centro/medicos'
@@ -1001,7 +990,6 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
-    | '/centro/comisiones'
     | '/centro/cuenta'
     | '/centro/financiamientos'
     | '/centro/medicos'
@@ -1422,13 +1410,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CentroIndexRouteImport
       parentRoute: typeof CentroRoute
     }
-    '/centro/comisiones': {
-      id: '/centro/comisiones'
-      path: '/comisiones'
-      fullPath: '/centro/comisiones'
-      preLoaderRoute: typeof CentroComisionesRouteImport
-      parentRoute: typeof CentroRoute
-    }
     '/centro/cuenta': {
       id: '/centro/cuenta'
       path: '/cuenta'
@@ -1767,7 +1748,6 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface CentroRouteChildren {
-  CentroComisionesRoute: typeof CentroComisionesRoute
   CentroCuentaRoute: typeof CentroCuentaRoute
   CentroFinanciamientosRoute: typeof CentroFinanciamientosRoute
   CentroMedicosRoute: typeof CentroMedicosRoute
@@ -1780,7 +1760,6 @@ interface CentroRouteChildren {
 }
 
 const CentroRouteChildren: CentroRouteChildren = {
-  CentroComisionesRoute: CentroComisionesRoute,
   CentroCuentaRoute: CentroCuentaRoute,
   CentroFinanciamientosRoute: CentroFinanciamientosRoute,
   CentroMedicosRoute: CentroMedicosRoute,

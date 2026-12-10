@@ -7,8 +7,6 @@ import { supabase } from '@/lib/supabase'
 import {
   COLUMNAS_VENTAS_CENTRO,
   leerCenterChargeDetail,
-  leerCenterCommissionItems,
-  leerCenterCommissions,
   leerCenterDailySeries,
   leerCenterDoctors,
   leerCenterOverview,
@@ -22,8 +20,6 @@ import {
 } from './readers'
 import type {
   CenterChargeDetail,
-  CenterCommissionItem,
-  CenterCommissions,
   CenterDailyPoint,
   CenterDoctor,
   CenterOverview,
@@ -203,43 +199,7 @@ export async function descargarVentasCentro(params: {
   return rows.length
 }
 
-// ── 9-10. Comisiones ───────────────────────────────────────────────────────
-
-export async function fetchCenterCommissions(params: {
-  centerId: string
-  from: string
-  to: string
-  merchantId?: string | null
-}): Promise<CenterCommissions> {
-  const { data, error } = await supabase.rpc('center_commissions', {
-    p_center_id: params.centerId,
-    p_from: params.from,
-    p_to: params.to,
-    p_merchant_id: params.merchantId ?? null,
-  })
-  if (error) throw error
-  return leerCenterCommissions(data)
-}
-
-export async function fetchCenterCommissionItems(params: {
-  centerId: string
-  from: string
-  to: string
-  staffUserId?: string | null
-  merchantId?: string | null
-}): Promise<CenterCommissionItem[]> {
-  const { data, error } = await supabase.rpc('center_commission_items', {
-    p_center_id: params.centerId,
-    p_from: params.from,
-    p_to: params.to,
-    p_staff_user_id: params.staffUserId ?? null,
-    p_merchant_id: params.merchantId ?? null,
-  })
-  if (error) throw error
-  return leerCenterCommissionItems(data)
-}
-
-// ── 11-12. Pagos ("Lo que recibo") ─────────────────────────────────────────
+// ── 9-10. Pagos ("Lo que recibo") ──────────────────────────────────────────
 
 export async function fetchCenterSettlementOutlook(
   centerId: string,

@@ -75,7 +75,7 @@ function CentroFinanciamientosRoute() {
       <EmptyState
         icon={<Lock size={48} />}
         title="Tu cuenta es solo para registrar"
-        description="Puedes registrar pagos en cuotas y consultar tus comisiones. El historial de órdenes lo consulta la administración del centro médico."
+        description="Puedes registrar pagos en cuotas para los especialistas del centro. El historial de órdenes lo consulta la administración del centro médico."
         action={
           <Link to="/centro/registrar" className={claseDeBoton('tonal', 'md')}>
             Ir a Nuevo pago en cuotas
@@ -186,7 +186,6 @@ function OrdenesDelCentro({ center }: { center: CenterContext }) {
     )
   }, [filasTodas, busqueda])
 
-  const conComision = filas.some((f) => f.staffCommissionUsd !== null)
   const conComprobante = filas.some((f) => f.receipt !== null || f.status !== 'confirmed')
   const estadoCifras = estadoDeConsulta(resumen)
   const conEuros = hayOtraMoneda(resumen.data?.porMoneda ?? [])
@@ -302,13 +301,6 @@ function OrdenesDelCentro({ center }: { center: CenterContext }) {
               estado={estadoCifras}
               onReintentar={() => void resumen.refetch()}
             />
-            <Stat
-              label="Comisiones del personal"
-              value={formatUsd(resumen.data?.totalCommissionsUsd ?? 0)}
-              hint="Por las órdenes confirmadas del rango"
-              estado={estadoCifras}
-              onReintentar={() => void resumen.refetch()}
-            />
           </StatGrid>
 
           <p className="mb-6 type-panel-caption text-panel-muted">
@@ -389,7 +381,7 @@ function OrdenesDelCentro({ center }: { center: CenterContext }) {
                   ? [
                       {
                         label: 'Registró',
-                        info: 'La cuenta que registró la orden y gana su comisión.',
+                        info: 'La cuenta que registró la orden.',
                       } as const,
                     ]
                   : []),
@@ -397,14 +389,6 @@ function OrdenesDelCentro({ center }: { center: CenterContext }) {
                   label: 'Consulta',
                   info: 'Lo que cobra el centro por la consulta, en la moneda en que se registró (dólares o euros). Sin Comisión Helios.',
                 },
-                ...(conComision
-                  ? [
-                      {
-                        label: 'Comisión',
-                        info: 'Lo que gana quien registró la orden. Helios la transfiere junto con la primera mitad de la consulta, a los 8 días.',
-                      } as const,
-                    ]
-                  : []),
                 ...(conComprobante
                   ? [
                       {
@@ -451,11 +435,6 @@ function OrdenesDelCentro({ center }: { center: CenterContext }) {
                   <Td className="font-semibold tabular-nums">
                     {formatMoneda(f.merchantSaleCur, f.moneda)}
                   </Td>
-                  {conComision && (
-                    <Td className="tabular-nums text-on-surface-variant">
-                      {f.staffCommissionUsd === null ? '—' : formatUsd(f.staffCommissionUsd)}
-                    </Td>
-                  )}
                   {conComprobante && (
                     <Td>
                       {f.status !== 'confirmed' ? (

@@ -69,7 +69,7 @@ function MetricasCentroRoute() {
       <EmptyState
         icon={<Lock size={48} />}
         title="Esto lo ve el administrador"
-        description="Las métricas consolidadas del centro médico son información de la administración. Tu cuenta registra pagos en cuotas y consulta sus comisiones."
+        description="Las métricas consolidadas del centro médico son información de la administración."
       />
     )
   }

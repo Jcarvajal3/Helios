@@ -114,11 +114,11 @@ export function PaginaTransferenciaCentro({
                   {
                     label: 'Transferido (consolidado)',
                     value: formatUsd(payout.amountUsd),
-                    info: 'Monto total transferido al centro médico: consultas de sus especialistas (sin la Comisión Helios, que paga el paciente) más las comisiones de su personal.',
+                    info: 'Monto total transferido al centro médico por las consultas de sus especialistas (sin la Comisión Helios, que paga el paciente).',
                     hint:
                       [
-                        payout.desglose
-                          ? `Consultas ${formatUsd(payout.desglose.consultasUsd)} + Comisiones del personal ${formatUsd(payout.desglose.comisionesUsd)}`
+                        payout.desglose && payout.desglose.comisionesUsd > 0.005
+                          ? `Consultas ${formatUsd(payout.desglose.consultasUsd)} + Comisiones ${formatUsd(payout.desglose.comisionesUsd)}`
                           : null,
                         payout.amountVes != null
                           ? `${formatVes(payout.amountVes)}${
@@ -331,15 +331,6 @@ const COLUMNAS_POR_ESPECIALISTA: Array<Column<ResumenEspecialistaTransferencia>>
     sort: (d) => d.consultasUsd,
     csv: (d) => csvDinero(d.consultasUsd),
     cell: (d) => formatUsd(d.consultasUsd),
-  },
-  {
-    key: 'comisiones',
-    header: 'Comisiones',
-    type: 'number',
-    sort: (d) => d.comisionesUsd,
-    csv: (d) => csvDinero(d.comisionesUsd),
-    cell: (d) =>
-      d.comisionesUsd > 0.005 ? formatUsd(d.comisionesUsd) : <span className="text-on-surface-variant">—</span>,
   },
   {
     key: 'total',
