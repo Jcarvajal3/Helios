@@ -43,16 +43,16 @@ console.log('── Nivel 1: las pestañas ────────────�
   const pestanas = enlacesDePestanas(aqui)
   igual(
     pestanas.map((p) => p.rotulo),
-    ['Juan Pablo', 'Semana', 'Cobros', 'Riesgo', 'Caja', 'Clínicas', 'Pacientes', 'Global'],
-    'las ocho, en su orden',
+    ['Juan Pablo', 'Semana', 'Cobros', 'Momentos', 'Riesgo', 'Caja', 'Clínicas', 'Pacientes', 'Global'],
+    'las nueve, en su orden',
   )
   igual(
     pestanas.map((p) => p.actual),
-    [null, null, 'seccion', null, null, null, null, null],
+    [null, null, 'seccion', null, null, null, null, null, null],
     'Cobros es la sección en la que se está (se ve otra sub-pestaña que la suya por defecto)',
   )
   igual(
-    limpia(pestanas[3].busqueda),
+    limpia(pestanas[4].busqueda),
     { local: LOCAL, semana: '2026-09-14', vista: 'mora' },
     'Riesgo: su primera sub-pestaña, con la misma semana y clínica, sin la cuota de Cobros',
   )
@@ -63,15 +63,21 @@ console.log('── Nivel 1: las pestañas ────────────�
     { local: LOCAL, semana: '2026-09-14', vista: 'cobros' },
     'la activa lleva a su primera sub-pestaña',
   )
-  igual(pestanas.map((p) => p.tono), ['gerencia', 'gerencia', 'cobranza', 'cobranza', 'caja', 'gerencia', 'gerencia', 'gerencia'], 'cada una con su tono')
+  igual(
+    pestanas.map((p) => p.tono),
+    ['gerencia', 'gerencia', 'cobranza', 'cobranza', 'cobranza', 'caja', 'gerencia', 'gerencia', 'gerencia'],
+    'cada una con su tono',
+  )
 }
 {
   const enResumen = enlacesDePestanas(validarBusquedaMetricas({ vista: 'mora' }, HOY))
-  igual(enResumen[3].actual, 'pagina', 'en la primera sub-pestaña, la pestaña es la página')
+  igual(enResumen[4].actual, 'pagina', 'en la primera sub-pestaña, la pestaña es la página')
   const enLocales = enlacesDePestanas(validarBusquedaMetricas({ vista: 'locales' }, HOY))
-  igual(enLocales[5].actual, 'pagina', 'una pestaña sin sub-pestañas, también')
+  igual(enLocales[6].actual, 'pagina', 'una pestaña sin sub-pestañas, también')
+  const enMomentos = enlacesDePestanas(validarBusquedaMetricas({ vista: 'momentos' }, HOY))
+  igual(enMomentos[3].actual, 'pagina', 'Momentos, sin sub-pestañas, es la página')
   const sinNada = enlacesDePestanas(validarBusquedaMetricas({}, HOY))
-  igual(sinNada.map((p) => p.actual), ['pagina', null, null, null, null, null, null, null], 'sin nada, Juan Pablo')
+  igual(sinNada.map((p) => p.actual), ['pagina', null, null, null, null, null, null, null, null], 'sin nada, Juan Pablo')
 }
 
 console.log('\n── Nivel 2: las sub-pestañas ─────────────────────────────────')

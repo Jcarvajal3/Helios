@@ -67,6 +67,7 @@ SUITES=(
   metricas_semana
   metricas_semana_resumen
   metricas_juan_pablo
+  metricas_momentos
   metricas_locales
   metricas_cobranza
   email_dispatch_smoke

@@ -1797,6 +1797,33 @@ Devuelve (las de antes, más las nuevas al final):
 - El correo a la clínica (`pago_a_clinica`) añade «un adelanto de sus próximos
   pagos ($X)» cuando la transferencia deja saldo.
 
+### 2.22 Métricas › Momentos (2026-12-10, 20261210170732)
+
+Compara las cohortes por momento de la política de pagos del paciente
+(porcentaje de inicial y plazo entre cuotas), clasificando cada orden
+confirmada por sus reglas reales (`charges.down_payment_pct` y el plazo
+`min(installments.due_date) - charges.business_date` de su cuota 1), para
+comparar en igualdad de condiciones el estado de las cuotas, el impago tras la
+gracia y las curvas de cobro.
+
+`admin_metricas_momentos(p_merchant_id uuid default null) → jsonb`
+
+Solo personal de Helios (`is_platform_admin()`, si no `42501`). Devuelve:
+
+- `hoy`, `gracia_dias` (`helios_on_time_grace_days`), `gracia_impago_dias`
+  (`helios_late_fee_grace_days`), `dias_tarde` (30), `local` (`p_merchant_id`)
+- `momentos`: lista ordenada cronológicamente (`desde` ascendente):
+  - `clave` (`ini_<pct>_d_<dias>`), `inicial_pct`, `intervalo_dias`,
+    `es_actual`, `desde`, `hasta`, `consumos`, `financed_usd`, `personas`
+  - `inicial`: `{ cuotas, personas, payable_usd, financed_usd, fee_usd }` de la
+    cuota 0 ya pagada (separada para no distorsionar la comparación de cuotas)
+  - `a_cobrar` y `cuotas` (1 y 2): misma forma que `admin_metricas_cohortes`
+  - `impago`: `{ cuota_1, cuota_2 }` con los mismos campos que
+    `admin_first_payment_default` (incluyendo `previous_paid` en `cuota_2`)
+  - `curvas`: cuota 1 y cuota 2 con días `−6 … +14` (`dia`, `cobrado_pct`,
+    `cerrado`, `cuotas_cerradas`, `cuotas_totales`), midiendo cada día sobre las
+    cuotas que ya lo cerraron (`due_date + dia < hoy`)
+
 ## 3. Parámetros nuevos (`business_parameters`)
 
 | key | valor inicial | uso |

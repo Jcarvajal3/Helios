@@ -48,6 +48,7 @@ const VISTAS_ORIGINALES: ReadonlyArray<{ vista: string; rotulo: string }> = [
   { vista: 'juan-pablo', rotulo: 'Resumen de negocio' },
   { vista: 'semana', rotulo: 'Semana' },
   { vista: 'cobros', rotulo: 'Cobros y cohortes' },
+  { vista: 'momentos', rotulo: 'Momentos de pagos' },
   { vista: 'mora', rotulo: 'Riesgo' },
   { vista: 'caja', rotulo: 'Caja y proyección' },
   { vista: 'locales', rotulo: 'Actividad por clínica' },

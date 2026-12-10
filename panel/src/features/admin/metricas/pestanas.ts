@@ -15,8 +15,8 @@
 // Puro, sin React ni Supabase: se prueba con `npx tsx`.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Las ocho pestañas, en su orden. La primera es la de por defecto. */
-export const IDS_PESTANA = ['juan-pablo', 'semana', 'cobros', 'mora', 'caja', 'locales', 'gente', 'global'] as const
+/** Las nueve pestañas, en su orden. La primera es la de por defecto. */
+export const IDS_PESTANA = ['juan-pablo', 'semana', 'cobros', 'momentos', 'mora', 'caja', 'locales', 'gente', 'global'] as const
 
 export type IdPestana = (typeof IDS_PESTANA)[number]
 
@@ -30,6 +30,7 @@ export type CarpetaDeMetricas =
   | 'juan-pablo'
   | 'semana'
   | 'cohortes'
+  | 'momentos'
   | 'cobranza'
   | 'caja'
   | 'locales'
@@ -166,6 +167,17 @@ const REGISTRO = {
         carpeta: 'cobranza',
       },
     ],
+  },
+  momentos: {
+    titulo: 'Momentos',
+    tono: 'cobranza',
+    periodo: 'desde-el-inicio',
+    local: 'filtra',
+    pregunta: '¿Cómo cambia el cobro y el impago según el momento de la política de pagos?',
+    descripcion:
+      'Cohortes agrupadas por momento de condiciones de pago (inicial y plazo de cuotas): estados, impago y curvas de cobro.',
+    carpeta: 'momentos',
+    subpestanas: [],
   },
   // El id sigue siendo `mora`: es lo que llevan la URL y los enlaces guardados.
   mora: {

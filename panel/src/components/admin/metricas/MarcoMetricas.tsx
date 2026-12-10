@@ -44,6 +44,9 @@ const PestanaSemana = lazy(() => import('./semana/PestanaSemana').then((m) => ({
 const PestanaCohortes = lazy(() =>
   import('./cohortes/PestanaCohortes').then((m) => ({ default: m.PestanaCohortes })),
 )
+const PestanaMomentos = lazy(() =>
+  import('./momentos/PestanaMomentos').then((m) => ({ default: m.PestanaMomentos })),
+)
 const PestanaCobranza = lazy(() =>
   import('./cobranza/PestanaCobranza').then((m) => ({ default: m.PestanaCobranza })),
 )
@@ -268,6 +271,14 @@ function LoQueSeVe({
       }
       return <PestanaCohortes {...props} sub="calendario" />
     }
+    case 'momentos':
+      return (
+        <PestanaMomentos
+          {...comunes}
+          busqueda={propiaDe('momentos', busqueda)}
+          cambiarBusqueda={cambiarPropia('momentos')}
+        />
+      )
     case 'mora':
       return (
         <PestanaCobranza

@@ -4,6 +4,7 @@ import {
   ChartColumn,
   ChartLine,
   Gauge,
+  GitCompareArrows,
   HandCoins,
   Layers,
   LayoutDashboard,
@@ -45,7 +46,7 @@ export const pantallasDeMetricas = [
     id: 'metricas',
     titulo: 'Métricas',
     descripcion:
-      'Todas las cifras del negocio en una pantalla, por semana y por clínica: Juan Pablo, la semana, los cobros, la mora, la caja, las clínicas, los pacientes y lo global.',
+      'Todas las cifras del negocio en una pantalla, por semana y por clínica: Juan Pablo, la semana, los cobros, los momentos de pagos, la mora, la caja, las clínicas, los pacientes y lo global.',
     espacio: 'metricas',
     sinonimos: [
       'estadísticas',
@@ -195,6 +196,28 @@ export const pantallasDeMetricas = [
     ],
     destino: { to: '/admin/metricas', search: { vista: 'cobros', sub: 'impago-por-cuota' } },
     icono: Percent,
+  },
+
+  // ── Momentos ─────────────────────────────────────────────────────────────
+  {
+    tipo: 'pantalla',
+    id: 'metricas-momentos',
+    titulo: 'Métricas › Momentos',
+    descripcion:
+      'Compara el cobro, el estado de las cuotas, el impago tras la gracia y las curvas de cobro entre cada momento de condiciones de pago. Es una pestaña de Métricas.',
+    espacio: 'metricas',
+    sinonimos: [
+      'momentos',
+      'momentos del negocio',
+      'etapas',
+      'política de pagos',
+      'inicial vs sin inicial',
+      'semanal vs quincenal',
+      'comparar momentos',
+      'cohortes por momento',
+    ],
+    destino: { to: '/admin/metricas', search: { vista: 'momentos' } },
+    icono: GitCompareArrows,
   },
 
   // ── Riesgo (id `mora`) ───────────────────────────────────────────────────

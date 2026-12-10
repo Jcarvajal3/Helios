@@ -16,6 +16,8 @@ import { validarJuanPablo } from './juan-pablo/busqueda'
 import type { BusquedaJuanPablo } from './juan-pablo/busqueda'
 import { validarLocales } from './locales/busqueda'
 import type { BusquedaLocales } from './locales/busqueda'
+import { validarMomentos } from './momentos/busqueda'
+import type { BusquedaMomentos } from './momentos/busqueda'
 import { validarSemana } from './semana/busqueda'
 import type { BusquedaSemana } from './semana/busqueda'
 
@@ -57,6 +59,7 @@ export type BusquedasDePestana = {
   'juan-pablo': BusquedaJuanPablo
   semana: BusquedaSemana
   cobros: BusquedaCobros
+  momentos: BusquedaMomentos
   mora: BusquedaCobranza
   caja: BusquedaCaja
   locales: BusquedaLocales
@@ -71,6 +74,7 @@ export const VALIDADORES: { readonly [TId in IdPestana]: ValidadorDe<TId> } = {
   'juan-pablo': validarJuanPablo,
   semana: validarSemana,
   cobros: validarCobros,
+  momentos: validarMomentos,
   mora: validarCobranza,
   caja: validarCaja,
   locales: validarLocales,

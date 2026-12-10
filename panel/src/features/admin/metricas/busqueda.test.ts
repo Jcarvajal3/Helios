@@ -74,12 +74,12 @@ const LOCAL = UUID.toLowerCase()
 console.log('── El registro (Javier, 27-09) ───────────────────────────────')
 igual(
   IDS_PESTANA,
-  ['juan-pablo', 'semana', 'cobros', 'mora', 'caja', 'locales', 'gente', 'global'],
-  'las ocho pestañas, en su orden',
+  ['juan-pablo', 'semana', 'cobros', 'momentos', 'mora', 'caja', 'locales', 'gente', 'global'],
+  'las nueve pestañas, en su orden',
 )
 igual(
   PESTANAS.map((p) => p.titulo),
-  ['Juan Pablo', 'Semana', 'Cobros', 'Riesgo', 'Caja', 'Clínicas', 'Pacientes', 'Global'],
+  ['Juan Pablo', 'Semana', 'Cobros', 'Momentos', 'Riesgo', 'Caja', 'Clínicas', 'Pacientes', 'Global'],
   'con sus rótulos',
 )
 igual(PESTANA_POR_DEFECTO, 'juan-pablo', 'Juan Pablo es la de por defecto')
@@ -89,6 +89,7 @@ igual(
     'juan-pablo': [],
     semana: ['resumen', 'rendimiento'],
     cobros: ['calendario', 'impago-por-cuota'],
+    momentos: [],
     mora: ['resumen', 'cupos', 'rendimiento'],
     caja: ['balance', 'proyeccion'],
     locales: [],
@@ -103,6 +104,7 @@ igual(
     '',
     'Resumen · Rendimiento',
     'Semanas · Impago por cuota',
+    '',
     'Resumen · Cupos · Rendimiento',
     'Balance · Proyección y banco',
     '',
@@ -113,8 +115,8 @@ igual(
 )
 igual(
   IDS_PESTANA.map((id) => subPorDefecto(id) ?? null),
-  [null, 'resumen', 'calendario', 'resumen', 'balance', null, null, null],
-  'la primera es la de por defecto; Juan Pablo, Clínicas, Pacientes y Global no tienen',
+  [null, 'resumen', 'calendario', null, 'resumen', 'balance', null, null, null],
+  'la primera es la de por defecto; Juan Pablo, Momentos, Clínicas, Pacientes y Global no tienen',
 )
 {
   const sinDescripcion = PESTANAS.flatMap((p) =>
@@ -132,7 +134,7 @@ igual(
 }
 igual(
   PESTANAS.map((p) => p.tono),
-  ['gerencia', 'gerencia', 'cobranza', 'cobranza', 'caja', 'gerencia', 'gerencia', 'gerencia'],
+  ['gerencia', 'gerencia', 'cobranza', 'cobranza', 'cobranza', 'caja', 'gerencia', 'gerencia', 'gerencia'],
   'cada pestaña en el tono de su área',
 )
 igual(
@@ -152,6 +154,7 @@ igual(periodoDe('cobros', 'impago-por-cuota'), 'semana', 'Cobros › Impago por 
 igual(periodoDe('caja', 'proyeccion'), 'hoy', 'Caja › Proyección, desde hoy')
 igual(periodoDe('locales'), 'semana', 'Clínicas, la semana')
 igual(periodoDe('juan-pablo'), 'propio', 'Juan Pablo, el suyo')
+igual(periodoDe('momentos'), 'desde-el-inicio', 'Momentos, desde el inicio')
 
 console.log('\n── El nombre de un sitio ─────────────────────────────────────')
 igual(nombreDelLugar({ vista: 'cobros', sub: 'impago-por-cuota' }), 'Cobros › Impago por cuota', 'pestaña › sub-pestaña')
@@ -224,6 +227,16 @@ igual(
   'Impago por cuota, su cuota y su «Partido por»',
 )
 igual(url({ vista: 'mora', dim: 'local', cuota: 2 }), { vista: 'mora' }, 'Riesgo no tiene claves propias')
+igual(
+  url({ vista: 'momentos', cuota: '2', unidad: 'usd' }),
+  { cuota: '2', unidad: 'usd', vista: 'momentos' },
+  'Momentos conserva cuota y unidad del gráfico',
+)
+igual(
+  url({ vista: 'momentos', cuota: '1', unidad: 'pct' }),
+  { vista: 'momentos' },
+  'Momentos omite los valores por defecto',
+)
 igual(url({ vista: 'cobros', modo: 'todas', sub: 'resumen' }), { vista: 'cobros' }, '«modo» ya no es de nadie')
 
 console.log('\n── Los enlaces viejos llegan a su sitio ──────────────────────')
