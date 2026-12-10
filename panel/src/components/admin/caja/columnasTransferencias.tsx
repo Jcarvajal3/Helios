@@ -20,21 +20,41 @@ import { csvDinero } from '@/lib/csv'
 export function columnasDeTransferencias({ conLocal }: { conLocal: boolean }): Array<Column<Payout>> {
   const local: Column<Payout> = {
     key: 'local',
-    header: 'Clínica',
+    header: 'Clínica / Centro',
     sort: (p) => p.merchantName,
     csv: (p) => p.merchantName,
-    cell: (p) => (
-      <span className="flex items-center gap-2">
-        <Link
-          to="/admin/clinicas/$id"
-          params={{ id: p.merchantId }}
-          className={ENLACE_EN_CELDA}
-        >
-          {p.merchantName}
-        </Link>
-        {p.isTest && <Badge tone="neutral">Prueba</Badge>}
-      </span>
-    ),
+    cell: (p) => {
+      const esCentro = p.entityType === 'center' && p.medicalCenterId !== null
+      return (
+        <span className="flex flex-wrap items-center gap-2">
+          {esCentro && p.medicalCenterId ? (
+            <Link
+              to="/admin/centros/$id"
+              params={{ id: p.medicalCenterId }}
+              className={ENLACE_EN_CELDA}
+            >
+              {p.merchantName}
+            </Link>
+          ) : p.merchantId ? (
+            <Link
+              to="/admin/clinicas/$id"
+              params={{ id: p.merchantId }}
+              className={ENLACE_EN_CELDA}
+            >
+              {p.merchantName}
+            </Link>
+          ) : (
+            <span className="font-medium text-on-surface">{p.merchantName}</span>
+          )}
+          {esCentro && (
+            <Badge tone="brand">
+              Centro · {p.doctorsCount} {p.doctorsCount === 1 ? 'especialista' : 'especialistas'}
+            </Badge>
+          )}
+          {p.isTest && <Badge tone="neutral">Prueba</Badge>}
+        </span>
+      )
+    },
   }
 
   return [
@@ -129,11 +149,12 @@ export function columnasDeTransferencias({ conLocal }: { conLocal: boolean }): A
       sort: (p) => p.method,
       csv: (p) => nombreDelMedio(p.method),
       cell: (p) => (
-        <span className="flex items-center gap-1 whitespace-nowrap">
+        <span className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
           {nombreDelMedio(p.method)}
           {p.tieneComprobante && (
             <Paperclip size={12} aria-label="Con comprobante" className="text-on-surface-variant" />
           )}
+          {!conLocal && p.centerPayoutId && <Badge tone="brand">Consolidado</Badge>}
         </span>
       ),
     },

@@ -1,6 +1,7 @@
 import {
   Banknote,
   BookA,
+  Building2,
   CircleAlert,
   Hash,
   MessageSquareText,
@@ -21,6 +22,7 @@ const ICONO: Record<Opcion['clase'], LucideIcon> = {
   cifra: Hash,
   termino: BookA,
   persona: User,
+  centro: Building2,
   local: Store,
   consumo: ReceiptText,
   pago: Banknote,

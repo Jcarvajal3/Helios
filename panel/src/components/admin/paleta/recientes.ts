@@ -9,7 +9,7 @@ import { comoId, comoTexto } from '@/lib/busqueda'
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Lo que se abre con una ficha propia. */
-export type ClaseEntidad = 'persona' | 'local' | 'consumo' | 'pago'
+export type ClaseEntidad = 'persona' | 'centro' | 'local' | 'consumo' | 'pago'
 
 /**
  * Una entrada de Recientes.
@@ -27,7 +27,7 @@ export const MAX_RECIENTES = 8
 
 const CLAVE = 'helios-panel:paleta-recientes'
 
-const CLASES: ReadonlyArray<ClaseEntidad> = ['persona', 'local', 'consumo', 'pago']
+const CLASES: ReadonlyArray<ClaseEntidad> = ['persona', 'centro', 'local', 'consumo', 'pago']
 
 function esClase(v: unknown): v is ClaseEntidad {
   return CLASES.some((c) => c === v)

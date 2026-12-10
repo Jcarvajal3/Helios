@@ -18,12 +18,23 @@ import type { FilaDeTabla } from './columnasDeLocales'
  * Métricas pasan a mirarlo solo a él, y esta enseña su ficha. La fila de
  * todos no se pulsa ni se mueve al ordenar (sus celdas no tienen orden).
  */
-export function TablaDeLocales({ d, parametros }: { d: LocalesDeLaSemana; parametros: Parametros | undefined }) {
+export function TablaDeLocales({
+  d,
+  parametros,
+  mostrarTotales = true,
+}: {
+  d: LocalesDeLaSemana
+  parametros: Parametros | undefined
+  mostrarTotales?: boolean
+}) {
   const navigate = useNavigate()
   const columnas = useMemo(() => columnasDeLocales({ d, parametros }), [d, parametros])
   const filas = useMemo<FilaDeTabla[]>(
-    () => [...d.locales.map((l) => ({ ...l, esTotal: false })), { ...d.totales, esTotal: true }],
-    [d],
+    () => [
+      ...d.locales.map((l) => ({ ...l, esTotal: false })),
+      ...(mostrarTotales ? [{ ...d.totales, esTotal: true }] : []),
+    ],
+    [d, mostrarTotales],
   )
   const vendieron = conVentas(d.locales).length
 

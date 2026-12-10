@@ -118,6 +118,7 @@ function ListaDeLocales() {
     if (!payables.data) return { estado: 'cargando' }
     const porLocal = new Map<string, Deuda>()
     for (const p of payables.data) {
+      if (!p.merchantId) continue
       porLocal.set(p.merchantId, {
         total: p.totalPendingUsd,
         atrasado: p.overdueUsd,
@@ -352,7 +353,10 @@ function ResumenLocales({
   const reales = filas.filter((m) => !m.isTest)
   const activos = reales.filter((m) => m.status === 'active').length
   const ids = new Set(reales.map((m) => m.id))
-  const debido = (payables ?? []).filter((p) => ids.has(p.merchantId)).reduce((s, p) => s + p.totalPendingUsd, 0)
+  const centros = new Set(reales.map((m) => m.medicalCenterId).filter((c): c is string => c !== null))
+  const debido = (payables ?? [])
+    .filter((p) => (p.merchantId ? ids.has(p.merchantId) : p.medicalCenterId != null && centros.has(p.medicalCenterId)))
+    .reduce((s, p) => s + p.totalPendingUsd, 0)
 
   return (
     <>
@@ -397,7 +401,10 @@ function ResumenEnCifras({
   const activas = reales.filter((m) => m.status === 'active').length
   const financiado = reales.reduce((s, m) => s + m.financed30d, 0)
   const ids = new Set(reales.map((m) => m.id))
-  const deuda = (payables.data ?? []).filter((p) => ids.has(p.merchantId))
+  const centros = new Set(reales.map((m) => m.medicalCenterId).filter((c): c is string => c !== null))
+  const deuda = (payables.data ?? []).filter((p) =>
+    p.merchantId ? ids.has(p.merchantId) : p.medicalCenterId != null && centros.has(p.medicalCenterId),
+  )
   const porPagar = deuda.reduce((s, p) => s + p.totalPendingUsd, 0)
   const atrasado = deuda.reduce((s, p) => s + p.overdueUsd, 0)
 

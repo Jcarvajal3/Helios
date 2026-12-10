@@ -61,7 +61,17 @@ igual(
 
 console.log('── Ticket y parte ────────────────────────────────────────────')
 igual(
-  ticketsPorSemana({ merchantId: 'a', nombre: 'A', primerConsumo: null, consumoUsd: [0, 60, 90], consumos: [0, 2, 3], personas: [], nuevas: [] }),
+  ticketsPorSemana({
+    merchantId: 'a',
+    nombre: 'A',
+    medicalCenterId: null,
+    medicalCenterName: null,
+    primerConsumo: null,
+    consumoUsd: [0, 60, 90],
+    consumos: [0, 2, 3],
+    personas: [],
+    nuevas: [],
+  }),
   [null, 30, 30],
   'una semana sin financiamientos no tiene ticket',
 )

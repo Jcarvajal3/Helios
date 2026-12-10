@@ -11,7 +11,7 @@
  * la pestaña.
  */
 import { RESPUESTA_SEMANA } from './__fixtures__/semana'
-import { leerFilaLocal, leerLocalesDeLaSemana } from './lectura'
+import { centrosEnLocales, filtrarPorCentro, leerFilaLocal, leerLocalesDeLaSemana } from './lectura'
 
 let fallos = 0
 
@@ -89,6 +89,55 @@ const corta = leerLocalesDeLaSemana({
   series: { semanas: ['2026-09-07', '2026-09-14', '2026-09-21'], locales: [{ merchant_id: 'a', consumo_usd: [5] }] },
 })
 igual(corta.series.locales[0]?.consumoUsd, [0, 0, 5], 'una serie corta se completa por lo más viejo')
+
+console.log('── Centros médicos ───────────────────────────────────────────')
+const conCentros = leerLocalesDeLaSemana({
+  ...RESPUESTA_SEMANA,
+  medical_center_id: null,
+  locales: RESPUESTA_SEMANA.locales.map((l) =>
+    l.merchant_id === 'em' || l.merchant_id === 'nl'
+      ? { ...l, medical_center_id: 'c-avila', medical_center_name: 'Centro Médico Ávila' }
+      : { ...l, medical_center_id: null, medical_center_name: null },
+  ),
+  series: {
+    ...RESPUESTA_SEMANA.series,
+    locales: RESPUESTA_SEMANA.series.locales.map((s) =>
+      s.merchant_id === 'em' || s.merchant_id === 'nl'
+        ? { ...s, medical_center_id: 'c-avila', medical_center_name: 'Centro Médico Ávila' }
+        : { ...s, medical_center_id: null, medical_center_name: null },
+    ),
+  },
+  cohortes: {
+    ...RESPUESTA_SEMANA.cohortes,
+    locales: RESPUESTA_SEMANA.cohortes.locales.map((c) =>
+      c.merchant_id === 'em' || c.merchant_id === 'nl'
+        ? { ...c, medical_center_id: 'c-avila', medical_center_name: 'Centro Médico Ávila' }
+        : { ...c, medical_center_id: null, medical_center_name: null },
+    ),
+  },
+})
+igual(
+  centrosEnLocales(conCentros),
+  [{ id: 'c-avila', nombre: 'Centro Médico Ávila', cantidad: 2 }],
+  'detecta centros médicos y cuenta especialistas',
+)
+const soloAvila = filtrarPorCentro(conCentros, 'c-avila')
+igual(
+  soloAvila.locales.map((l) => l.merchantId),
+  ['em', 'nl'],
+  'filtra locales por centro médico',
+)
+igual(
+  soloAvila.series.locales.map((s) => s.merchantId),
+  ['em', 'nl'],
+  'filtra series por centro médico',
+)
+const soloIndep = filtrarPorCentro(conCentros, 'independientes')
+igual(
+  soloIndep.locales.map((l) => l.merchantId),
+  ['lq', 'sv'],
+  'filtra médicos independientes',
+)
 
 if (fallos > 0) {
   console.error(`\n${fallos} prueba(s) fallaron`)

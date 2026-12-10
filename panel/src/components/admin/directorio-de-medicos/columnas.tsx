@@ -1,3 +1,5 @@
+import { Building2 } from 'lucide-react'
+
 import type { Column } from '@/components/DataTable'
 import { IconoDeEspecialidad } from '@/components/directorio/IconoDeEspecialidad'
 import { Badge, Switch, formatPhone } from '@/components/ui'
@@ -56,6 +58,12 @@ export function columnasDelDirectorio({
             </span>
             <div className="min-w-0">
               <p className="font-medium text-on-surface">{m.tarjeta.nombre}</p>
+              {m.centroMedico && (
+                <p className="mt-0.5 flex items-center gap-1 truncate type-panel-caption font-medium text-primary">
+                  <Building2 size={12} aria-hidden className="shrink-0" />
+                  <span className="truncate">{m.centroMedico}</span>
+                </p>
+              )}
               <p className="type-panel-caption text-on-surface-variant">
                 {[especialidad, m.clinica !== m.tarjeta.nombre ? m.clinica : null].filter(Boolean).join(' · ')}
               </p>

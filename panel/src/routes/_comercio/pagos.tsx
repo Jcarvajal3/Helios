@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Landmark, Lock } from 'lucide-react'
+import { Building2, ChevronRight, Landmark, Lock } from 'lucide-react'
 
 import {
   Card,
@@ -83,7 +83,9 @@ function PagosRoute() {
  *   · Comisiones del personal: la de quien registró cada pago en cuotas, junto
  *     con la primera mitad (día 8). La clínica se las entrega.
  *
- * La fecha del próximo pago la calcula la base.
+ * Si el especialista pertenece a un centro médico, Helios consolida los pagos
+ * y los avisos de transferencia directamente con el centro médico; el médico
+ * conserva aquí el resumen informativo de sus propias consultas.
  */
 function Pagos({ staff }: { staff: StaffContext }) {
   const prevision = useQuery({
@@ -101,6 +103,8 @@ function Pagos({ staff }: { staff: StaffContext }) {
     queryFn: () => fetchTransferencias(staff.merchantId),
   })
 
+  const esDeCentro = Boolean(staff.medicalCenterId)
+  const nombreCentro = staff.medicalCenterName ?? 'tu centro médico'
   const p = prevision.data
   const esHoy = p !== undefined && p.nextRunDate === p.todayDate
   const esManana = p !== undefined && p.nextRunDate === sumarDias(p.todayDate, 1)
@@ -109,9 +113,39 @@ function Pagos({ staff }: { staff: StaffContext }) {
 
   return (
     <>
+      {esDeCentro && (
+        <Card className="mb-6 flex items-start gap-4 border-primary/25 bg-primary/5">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+            <Building2 size={20} aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="type-panel-section text-on-surface">
+              Los pagos de tus consultas los gestiona y recibe {nombreCentro}
+            </h2>
+            <p className="mt-1 type-panel-body text-on-surface-variant">
+              Helios realiza transferencias consolidadas y envía los avisos de pago directamente a{' '}
+              <strong className="text-on-surface">{nombreCentro}</strong>. Debajo puedes consultar de forma informativa
+              el resumen de lo generado por tus pagos en cuotas.
+            </p>
+          </div>
+        </Card>
+      )}
+
       <StatGrid>
         <Stat
-          label={esHoy ? 'Te llega hoy' : esManana ? 'Te llega mañana' : 'Próximo pago'}
+          label={
+            esDeCentro
+              ? esHoy
+                ? 'Sale hoy al centro'
+                : esManana
+                  ? 'Sale mañana al centro'
+                  : 'Próximo pago al centro'
+              : esHoy
+                ? 'Te llega hoy'
+                : esManana
+                  ? 'Te llega mañana'
+                  : 'Próximo pago'
+          }
           value={formatUsd(p?.nextRunUsd ?? 0)}
           hint={
             p
@@ -124,23 +158,27 @@ function Pagos({ staff }: { staff: StaffContext }) {
           onReintentar={() => void prevision.refetch()}
         />
         <Stat
-          label="Total por cobrar"
+          label={esDeCentro ? 'Total pendiente por tus consultas' : 'Total por cobrar'}
           value={formatUsd(p?.totalPendingUsd ?? 0)}
           info={EQUIVALENTE_EN_DOLARES}
           hint={
             p && p.upcomingUsd > 0
-              ? `${formatUsd(p.upcomingUsd)} en mitades que aún no toca pagarte`
+              ? esDeCentro
+                ? `${formatUsd(p.upcomingUsd)} en mitades que aún no toca liquidar al centro`
+                : `${formatUsd(p.upcomingUsd)} en mitades que aún no toca pagarte`
               : 'Todo a la espera del próximo pago'
           }
           estado={estadoDeConsulta(prevision)}
           onReintentar={() => void prevision.refetch()}
         />
         <Stat
-          label="Recibido hasta hoy"
+          label={esDeCentro ? 'Liquidado al centro hasta hoy' : 'Recibido hasta hoy'}
           value={formatUsd(recibido)}
           hint={
             transferencias.data
-              ? `${transferencias.data.length} ${transferencias.data.length === 1 ? 'transferencia' : 'transferencias'}`
+              ? esDeCentro
+                ? `${transferencias.data.length} ${transferencias.data.length === 1 ? 'liquidación enviada' : 'liquidaciones enviadas'}`
+                : `${transferencias.data.length} ${transferencias.data.length === 1 ? 'transferencia' : 'transferencias'}`
               : undefined
           }
           estado={estadoDeConsultas([transferencias])}
@@ -151,11 +189,11 @@ function Pagos({ staff }: { staff: StaffContext }) {
       {/* Lo devengado y sin transferir, partido. Son filas reales de
           `settlements`: se suman, no se estima nada. */}
       <Card className="mt-4 flex flex-col gap-3">
-        <DataLabel>Devengado y sin transferir todavía</DataLabel>
+        <DataLabel>
+          {esDeCentro ? 'Devengado por tus consultas (pendiente de liquidar al centro)' : 'Devengado y sin transferir todavía'}
+        </DataLabel>
         {porTransferir.isPending && <SkeletonList rows={2} />}
-        {porTransferir.isError && (
-          <NoSePudoLeer onReintentar={() => void porTransferir.refetch()} />
-        )}
+        {porTransferir.isError && <NoSePudoLeer onReintentar={() => void porTransferir.refetch()} />}
         {devengado && (
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-panel-card bg-panel-raised px-4 py-3">
@@ -179,30 +217,39 @@ function Pagos({ staff }: { staff: StaffContext }) {
         )}
       </Card>
 
-      <p className="mt-6 max-w-3xl type-panel-body leading-6 text-on-surface-variant">
-        Helios te paga <strong>todos los días</strong>. Cada pago en cuotas te llega en dos
-        mitades: la primera <strong>a los 8 días</strong> de la consulta y la segunda{' '}
-        <strong>a los 15 días</strong>, <strong>haya pagado o no tu paciente</strong>: cobrarle
-        es cosa de Helios. Con la primera mitad van las{' '}
-        <strong>comisiones de tu personal</strong>, para que se las entregues. Las cifras de
-        esta pantalla van en dólares: las consultas que cobraste en euros se suman pasadas a
-        dólares.
-      </p>
+      {esDeCentro ? (
+        <p className="mt-6 max-w-3xl type-panel-body leading-6 text-on-surface-variant">
+          Helios le paga a <strong>{nombreCentro}</strong> <strong>todos los días</strong> de forma consolidada.
+          Cada pago en cuotas se liquida en dos mitades: la primera <strong>a los 8 días</strong> de la consulta y la
+          segunda <strong>a los 15 días</strong>, <strong>haya pagado o no tu paciente</strong>. Las cifras de esta
+          pantalla van en dólares como referencia de tus consultas: los montos en euros se suman convertidos a dólares.
+        </p>
+      ) : (
+        <p className="mt-6 max-w-3xl type-panel-body leading-6 text-on-surface-variant">
+          Helios te paga <strong>todos los días</strong>. Cada pago en cuotas te llega en dos mitades: la primera{' '}
+          <strong>a los 8 días</strong> de la consulta y la segunda <strong>a los 15 días</strong>,{' '}
+          <strong>haya pagado o no tu paciente</strong>: cobrarle es cosa de Helios. Con la primera mitad van las{' '}
+          <strong>comisiones de tu personal</strong>, para que se las entregues. Las cifras de esta pantalla van en
+          dólares: las consultas que cobraste en euros se suman pasadas a dólares.
+        </p>
+      )}
 
       {/* ── Historial ─────────────────────────────────────────────────── */}
       <div className="mt-8">
-        <SectionTitle>Transferencias recibidas</SectionTitle>
+        <SectionTitle>
+          {esDeCentro ? `Consultas liquidadas a ${nombreCentro}` : 'Transferencias recibidas'}
+        </SectionTitle>
 
         {transferencias.isLoading && (
           <div className="mt-3">
-            <SkeletonTable rows={4} columns={6} />
+            <SkeletonTable rows={4} columns={esDeCentro ? 4 : 6} />
           </div>
         )}
 
         {transferencias.isError && (
           <div className="mt-3">
             <ErrorBox
-              title="No pudimos cargar las transferencias"
+              title="No pudimos cargar el historial de pagos"
               detail={describeError(transferencias.error)}
             />
           </div>
@@ -212,8 +259,12 @@ function Pagos({ staff }: { staff: StaffContext }) {
           <div className="mt-3">
             <EmptyState
               icon={<Landmark size={48} />}
-              title="Todavía no te hemos transferido nada"
-              description="Cuando Helios te pague, aquí verás cada transferencia con su referencia, partida en consultas y comisiones del personal."
+              title={esDeCentro ? 'Todavía no hay consultas liquidadas' : 'Todavía no te hemos transferido nada'}
+              description={
+                esDeCentro
+                  ? `Cuando Helios liquide tus consultas a ${nombreCentro}, aquí verás el resumen informativo por fecha.`
+                  : 'Cuando Helios te pague, aquí verás cada transferencia con su referencia, partida en consultas y comisiones del personal.'
+              }
             />
           </div>
         )}
@@ -222,22 +273,21 @@ function Pagos({ staff }: { staff: StaffContext }) {
           <>
             <Table
               apilada
-              headers={[
-                'Fecha',
-                'Método',
-                'Referencia',
-                CONCEPTO.consultas,
-                CONCEPTO.comisiones,
-                'Monto',
-              ]}
+              headers={
+                esDeCentro
+                  ? ['Fecha', CONCEPTO.consultas, CONCEPTO.comisiones, 'Total de tus consultas']
+                  : ['Fecha', 'Método', 'Referencia', CONCEPTO.consultas, CONCEPTO.comisiones, 'Monto']
+              }
               className="mt-3"
             >
               {transferencias.data.map((t) => (
-                <FilaDeTransferencia key={t.id} t={t} />
+                <FilaDeTransferencia key={t.id} t={t} esDeCentro={esDeCentro} />
               ))}
             </Table>
             <p className="mt-3 type-panel-caption text-panel-muted">
-              Pulsa una transferencia para ver qué cubrió.
+              {esDeCentro
+                ? 'Pulsa una fila para ver qué consultas incluyó esa liquidación.'
+                : 'Pulsa una transferencia para ver qué cubrió.'}
             </p>
           </>
         )}
@@ -246,8 +296,8 @@ function Pagos({ staff }: { staff: StaffContext }) {
   )
 }
 
-/** Una transferencia, y al pulsarla lo que cubrió. */
-function FilaDeTransferencia({ t }: { t: Transferencia }) {
+/** Una transferencia (o liquidación consolidada), y al pulsarla lo que cubrió. */
+function FilaDeTransferencia({ t, esDeCentro }: { t: Transferencia; esDeCentro: boolean }) {
   const [abierta, setAbierta] = useState(false)
 
   const lineas = useQuery({
@@ -267,8 +317,8 @@ function FilaDeTransferencia({ t }: { t: Transferencia }) {
           />
           {formatDateTime(t.createdAt)}
         </Td>
-        <Td className="font-semibold">{MEDIO_DE_PAGO[t.method] ?? t.method}</Td>
-        <Td className="text-on-surface-variant">{t.reference ?? '—'}</Td>
+        {!esDeCentro && <Td className="font-semibold">{MEDIO_DE_PAGO[t.method] ?? t.method}</Td>}
+        {!esDeCentro && <Td className="text-on-surface-variant">{t.reference ?? '—'}</Td>}
         <Td className="tabular-nums">
           {t.reparto ? formatUsd(t.reparto.consultasUsd) : <span className="text-on-surface-variant">—</span>}
         </Td>
@@ -280,14 +330,17 @@ function FilaDeTransferencia({ t }: { t: Transferencia }) {
 
       {abierta && (
         <tr>
-          <Td colSpan={6} className="border-b border-panel-hairline bg-panel-raised/50 px-6 pt-2 pb-4">
+          <Td
+            colSpan={esDeCentro ? 4 : 6}
+            className="border-b border-panel-hairline bg-panel-raised/50 px-6 pt-2 pb-4"
+          >
             {lineas.isLoading && <SkeletonList rows={3} />}
             {lineas.isError && (
-              <ErrorBox title="No pudimos abrir esta transferencia" detail={describeError(lineas.error)} />
+              <ErrorBox title="No pudimos abrir este detalle" detail={describeError(lineas.error)} />
             )}
             {lineas.data?.length === 0 && (
               <p className="py-2 type-panel-body text-on-surface-variant">
-                Esta transferencia no tiene líneas asociadas.
+                No hay líneas asociadas a este registro.
               </p>
             )}
             {lineas.data &&
@@ -299,13 +352,12 @@ function FilaDeTransferencia({ t }: { t: Transferencia }) {
                   <span className="text-on-surface-variant">
                     {g.concepto === 'consultas' ? (
                       <>
-                        {CONCEPTO.consultas} · pagos en cuotas del {formatDay(g.businessDate)} ·{' '}
-                        {g.count} {g.count === 1 ? 'mitad' : 'mitades'}
+                        {CONCEPTO.consultas} · pagos en cuotas del {formatDay(g.businessDate)} · {g.count}{' '}
+                        {g.count === 1 ? 'mitad' : 'mitades'}
                       </>
                     ) : (
                       <>
-                        {CONCEPTO.comisiones} · {g.count}{' '}
-                        {g.count === 1 ? 'orden' : 'órdenes'} ·{' '}
+                        {CONCEPTO.comisiones} · {g.count} {g.count === 1 ? 'orden' : 'órdenes'} ·{' '}
                         <Link to="/comisiones" className="underline underline-offset-2 hover:text-on-surface">
                           ver por persona
                         </Link>
@@ -315,9 +367,7 @@ function FilaDeTransferencia({ t }: { t: Transferencia }) {
                   <span className="tabular-nums">{formatUsd(g.amountUsd)}</span>
                 </div>
               ))}
-            {t.note && (
-              <p className="mt-2 type-panel-caption text-panel-muted">Nota: {t.note}</p>
-            )}
+            {!esDeCentro && t.note && <p className="mt-2 type-panel-caption text-panel-muted">Nota: {t.note}</p>}
           </Td>
         </tr>
       )}

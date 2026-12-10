@@ -3,7 +3,10 @@ import { INTERESADOS_POR_HELIOS, leerDirectorio, visitante } from './directorio'
 import { origenDelClic } from './origen'
 import type { MedicoDelDirectorio, VarianteDelDirectorio } from './directorio'
 
-/** Los médicos publicados. Pública: la lee cualquiera, con o sin sesión. */
+/**
+ * Los médicos publicados (`helios_directorio`, incluyendo `medical_center_id` y
+ * `medical_center_name` leídos por `leerDirectorio`). Pública: la lee cualquiera.
+ */
 export async function consultarDirectorio(): Promise<MedicoDelDirectorio[]> {
   const { data, error } = await supabase.rpc('helios_directorio')
   if (error) throw error

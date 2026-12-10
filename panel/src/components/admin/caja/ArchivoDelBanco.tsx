@@ -10,6 +10,7 @@ import { llamarRpc } from '@/features/admin/metricas/consulta'
 import {
   MAX_DESCRIPCION,
   bloqueoDelPagoMasivo,
+  claveDestino,
   cuentaCorta,
   cuentaDelBanco,
   descripcionPorDefecto,
@@ -197,7 +198,7 @@ function Formulario({
           <table className="w-full type-panel-body">
             <thead className="text-left type-panel-label text-on-surface-variant">
               <tr>
-                <th className="px-3 py-2 font-normal">Clínica</th>
+                <th className="px-3 py-2 font-normal">Clínica / Centro</th>
                 <th className="px-3 py-2 font-normal">Titular</th>
                 <th className="px-3 py-2 font-normal">Cuenta</th>
                 <th className="px-3 py-2 text-right font-normal">Monto</th>
@@ -205,8 +206,18 @@ function Formulario({
             </thead>
             <tbody>
               {reparto.dentro.map(({ clinica, fila }) => (
-                <tr key={clinica.merchantId} className="border-t border-panel-hairline">
-                  <td className="px-3 py-2 text-on-surface">{clinica.merchantName}</td>
+                <tr key={claveDestino(clinica)} className="border-t border-panel-hairline">
+                  <td className="px-3 py-2 text-on-surface">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span>{clinica.merchantName}</span>
+                      {clinica.entityType === 'center' && (
+                        <Badge tone="brand">
+                          Centro · {clinica.doctorsCount}{' '}
+                          {clinica.doctorsCount === 1 ? 'especialista' : 'especialistas'}
+                        </Badge>
+                      )}
+                    </span>
+                  </td>
                   <td className="px-3 py-2 text-on-surface-variant">
                     {fila.nombreBeneficiario}
                     <span className="block type-panel-caption">{fila.idBeneficiario}</span>
@@ -234,9 +245,17 @@ function Formulario({
           detalles={
             <ul className="flex flex-col gap-1">
               {reparto.fuera.map(({ clinica, motivo }) => (
-                <li key={clinica.merchantId}>
-                  <span className="text-on-surface">{clinica.merchantName}</span> ({formatUsd(clinica.pendingUsd)}):{' '}
-                  {motivo}
+                <li key={claveDestino(clinica)}>
+                  <span className="text-on-surface">{clinica.merchantName}</span>
+                  {clinica.entityType === 'center' && (
+                    <span className="ml-1.5 inline-block align-middle">
+                      <Badge tone="brand">
+                        Centro · {clinica.doctorsCount}{' '}
+                        {clinica.doctorsCount === 1 ? 'especialista' : 'especialistas'}
+                      </Badge>
+                    </span>
+                  )}{' '}
+                  ({formatUsd(clinica.pendingUsd)}): {motivo}
                 </li>
               ))}
             </ul>

@@ -100,7 +100,7 @@ export type LocalBuscable = {
   name: string
   legalName: string | null
   taxId: string | null
-  handle: string | null
+  handle?: string | null
 }
 
 /**

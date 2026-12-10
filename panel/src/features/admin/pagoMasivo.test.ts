@@ -16,9 +16,11 @@ import {
   MAX_REFERENCIA,
   bloqueoDelPagoMasivo,
   bloqueoDelRegistro,
+  claveDestino,
   cuentaDelBanco,
   descripcionPorDefecto,
   idDelBeneficiario,
+  leerHojaDePagoMasivo,
   leerLotesDePagoMasivo,
   lineasARegistrar,
   lineasDelLote,
@@ -37,8 +39,12 @@ function check(ok: boolean, label: string, detail: string) {
 }
 
 function clinica(parcial: Partial<ClinicaDelPagoMasivo>): ClinicaDelPagoMasivo {
+  const esCentro = parcial.entityType === 'center'
   return {
-    merchantId: crypto.randomUUID(),
+    entityType: 'merchant',
+    merchantId: esCentro ? null : crypto.randomUUID(),
+    medicalCenterId: esCentro ? crypto.randomUUID() : null,
+    doctorsCount: 1,
     merchantName: 'Clínica',
     isTest: false,
     email: 'clinica@ejemplo.com',
@@ -154,6 +160,124 @@ check(
   JSON.stringify(aRegistrar) === '[{"line_id":"l1"},{"line_id":"l2","reference":"BANCO9"}]',
   'referencia del banco o la del archivo',
   JSON.stringify(aRegistrar),
+)
+
+// ── Centros médicos consolidados ──────────────────────────────────────────
+
+const hojaCentro = leerHojaDePagoMasivo({
+  today_date: '2026-10-14',
+  fx_rate_usd: '191.01',
+  fx_rate_eur: '222.40',
+  debit_account: { bank_name: 'BNC', holder_name: 'Quarto Latam', account_number: '01910000000000009999' },
+  merchants: [
+    {
+      entity_type: 'merchant',
+      merchant_id: 'm-1',
+      medical_center_id: null,
+      doctors_count: 1,
+      merchant_name: 'Dra. Ana Lara',
+      is_test: false,
+      email: 'ana@ejemplo.com',
+      has_payout_account: true,
+      bank: 'BNC',
+      account_holder: 'Ana Lara',
+      holder_document: 'V12345678',
+      account_number: '01910000000000000001',
+      pago_movil_phone: null,
+      lineas: 1,
+      pending_usd: '40',
+      pending_usd_part: '40',
+      pending_eur: '0',
+      pending_ves: '7640.40',
+    },
+    {
+      entity_type: 'center',
+      merchant_id: null,
+      medical_center_id: 'c-1',
+      doctors_count: 3,
+      merchant_name: 'Centro Médico Ávila',
+      is_test: false,
+      email: 'pagos@avila.com',
+      has_payout_account: true,
+      bank: 'BNC',
+      account_holder: 'Centro Médico Ávila C.A.',
+      holder_document: 'J-40123456-7',
+      account_number: '01910000000000000002',
+      pago_movil_phone: null,
+      lineas: 5,
+      pending_usd: '180',
+      pending_usd_part: '180',
+      pending_eur: '0',
+      pending_ves: '34381.80',
+    },
+  ],
+})
+
+check(hojaCentro.merchants.length === 2, 'lee hoja mixta médico + centro', String(hojaCentro.merchants.length))
+check(
+  hojaCentro.merchants[1].entityType === 'center' &&
+    hojaCentro.merchants[1].medicalCenterId === 'c-1' &&
+    hojaCentro.merchants[1].merchantId === null &&
+    hojaCentro.merchants[1].doctorsCount === 3,
+  'fila de centro leída con 3 especialistas',
+  JSON.stringify(hojaCentro.merchants[1]),
+)
+check(claveDestino(hojaCentro.merchants[0]) === 'merchant:m-1', 'clave destino médico', claveDestino(hojaCentro.merchants[0]))
+check(claveDestino(hojaCentro.merchants[1]) === 'center:c-1', 'clave destino centro', claveDestino(hojaCentro.merchants[1]))
+
+const repartoCentro = repartirPagoMasivo(hojaCentro, opciones)
+check(repartoCentro.dentro.length === 2, 'entran médico y centro al archivo', String(repartoCentro.dentro.length))
+const lineasMixtas = lineasDelLote(repartoCentro.dentro)
+check(
+  lineasMixtas[0].merchant_id === 'm-1' && !('medical_center_id' in lineasMixtas[0]),
+  'línea de médico lleva solo merchant_id',
+  JSON.stringify(lineasMixtas[0]),
+)
+check(
+  lineasMixtas[1].medical_center_id === 'c-1' && !('merchant_id' in lineasMixtas[1]),
+  'línea de centro lleva solo medical_center_id',
+  JSON.stringify(lineasMixtas[1]),
+)
+
+const [loteCentro] = leerLotesDePagoMasivo([
+  {
+    id: 'lote-centro',
+    pay_date: '2026-10-14',
+    description: 'Pago Helios 14/10/2026',
+    debit_account: '01910000000000009999',
+    fx_rate_usd: '191.01',
+    fx_rate_eur: null,
+    total_usd: '220',
+    total_ves: '42022.20',
+    created_at: '2026-10-14T12:00:00Z',
+    created_by_name: 'Admin',
+    lines: [
+      {
+        id: 'lc-1',
+        row_number: 1,
+        entity_type: 'center',
+        merchant_id: null,
+        medical_center_id: 'c-1',
+        merchant_name: 'Centro Médico Ávila',
+        settlements: 5,
+        amount_usd: '180',
+        amount_ves: '34381.80',
+        reference: '10140001',
+        state: 'registrada',
+        payout_id: null,
+        center_payout_id: 'cp-99',
+        payout_reference: 'REF-CENTRO',
+      },
+    ],
+  },
+])
+check(
+  loteCentro.lines[0].entityType === 'center' &&
+    loteCentro.lines[0].medicalCenterId === 'c-1' &&
+    loteCentro.lines[0].centerPayoutId === 'cp-99' &&
+    loteCentro.lines[0].payoutId === null,
+  'lee línea de centro en lote con centerPayoutId',
+  JSON.stringify(loteCentro.lines[0]),
 )
 
 // ── La plantilla, llena ───────────────────────────────────────────────────

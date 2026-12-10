@@ -43,6 +43,8 @@ import { leerPrecioDeConsulta } from '@/lib/montos'
  * delante de su nombre en los mensajes a sus pacientes.
  */
 export type AltaDeClinica = {
+  /** Centro médico al que se afilia el especialista (`null` si es independiente). */
+  medicalCenterId: string | null
   ownerName: string
   doctorTitle: TituloDelMedico | ''
   ownerDocument: string
@@ -230,6 +232,7 @@ function comoRedSocial(v: string): RedSocial | '' {
 }
 
 export const ALTA_VACIA: AltaDeClinica = {
+  medicalCenterId: null,
   ownerName: '',
   doctorTitle: '',
   ownerDocument: '',
@@ -299,6 +302,8 @@ export function cuentaDeOtroBanco(banco: string, cuenta: string): string | null 
 
 /** Qué falta o está mal en el alta, o `null` si se puede mandar. */
 export function motivoDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): string | null {
+  const enCentro = modo === 'equipo' && !!a.medicalCenterId?.trim()
+
   if (a.ownerName.trim().length < 3) return 'Falta el nombre completo.'
   if (!a.doctorTitle) return 'Falta el título que verán sus pacientes: Dr., Dra., Lcdo., Lcda. u Od.'
   if (!documentoValido(a.ownerDocument, LETRAS_CEDULA)) {
@@ -306,10 +311,19 @@ export function motivoDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): str
   }
   if (tieneNumero(a.taxId, LETRAS_RIF) && !rifValido(a.taxId)) return 'El RIF lleva 8 o 9 números después de la letra.'
   if (!a.specialty.trim()) return 'Falta la especialidad.'
-  if (a.clinicName.trim().length < 2) return 'Falta el nombre del consultorio o centro médico.'
-  if (a.address.trim().length < 5) return 'Falta la dirección del consultorio.'
+  if (enCentro) {
+    if (a.clinicName.trim() !== '' && a.clinicName.trim().length < 2) {
+      return 'El nombre del consultorio debe tener al menos 2 caracteres.'
+    }
+    if (a.address.trim() !== '' && a.address.trim().length < 5) {
+      return 'La dirección del consultorio debe tener al menos 5 caracteres.'
+    }
+  } else {
+    if (a.clinicName.trim().length < 2) return 'Falta el nombre del consultorio o centro médico.'
+    if (a.address.trim().length < 5) return 'Falta la dirección del consultorio.'
+  }
   if (!telefonoAE164(a.phone)) return 'El teléfono no parece venezolano: 0212 5551234 o 0414 1234567.'
-  if (a.contactPhone.trim() && !telefonoAE164(a.contactPhone)) {
+  if (!enCentro && a.contactPhone.trim() && !telefonoAE164(a.contactPhone)) {
     return 'El teléfono de contacto no parece venezolano: 0212 5551234 o 0414 1234567.'
   }
   if (a.consultationPrice.trim() && leerPrecioDeConsulta(a.consultationPrice) === null) {
@@ -323,6 +337,8 @@ export function motivoDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): str
   if (usuario.length > 150) return 'El usuario o el enlace de la red social es demasiado largo.'
   const redMala = motivoDelUsuarioDeRed(a.socialNetwork, usuario)
   if (redMala) return redMala
+
+  if (enCentro) return null
 
   if (a.accountHolder.trim().length < 3) return 'Falta el titular de la cuenta.'
   if (!documentoValido(a.holderDocument, LETRAS_TITULAR)) return 'Falta la cédula o el RIF del titular.'
@@ -348,6 +364,7 @@ export function motivoDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): str
 
 /** Lo que se manda a la base: el `p` de `admin_create_clinic` y de la solicitud. */
 export function datosDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): Record<string, string> {
+  const enCentro = modo === 'equipo' && !!a.medicalCenterId?.trim()
   const cuenta = digitosDeCuenta(a.accountNumber)
   const pagoMovil = modo === 'equipo' && a.pagoMovilPhone.trim() !== ''
   const precio = modo === 'equipo' ? leerPrecioDeConsulta(a.consultationPrice) : null
@@ -365,18 +382,24 @@ export function datosDeAlta(a: AltaDeClinica, modo: ModoDeAlta = 'equipo'): Reco
     email: a.email.trim().toLowerCase(),
     social_network: a.socialNetwork,
     social_user: limpiarUsuarioDeRed(a.socialUser),
-    account_holder: a.accountHolder.trim(),
-    holder_document: documentoParaEnviar(a.holderDocument, LETRAS_TITULAR),
-    bank: cuenta ? a.bank : '',
-    account_number: cuenta,
-    // La portada no manda Pago Móvil, teléfono de contacto ni precio: los pone el equipo.
-    ...(modo === 'equipo'
-      ? {
-          contact_phone: a.contactPhone.trim(),
-          pago_movil_bank: pagoMovil ? a.pagoMovilBank : '',
-          pago_movil_phone: a.pagoMovilPhone.trim(),
-        }
-      : {}),
+    // Si pertenece a un centro médico, hereda su cuenta y su teléfono de
+    // contacto: no se mandan campos de pago ni `contact_phone`.
+    ...(enCentro
+      ? { medical_center_id: a.medicalCenterId!.trim() }
+      : {
+          account_holder: a.accountHolder.trim(),
+          holder_document: documentoParaEnviar(a.holderDocument, LETRAS_TITULAR),
+          bank: cuenta ? a.bank : '',
+          account_number: cuenta,
+          // La portada no manda Pago Móvil, teléfono de contacto ni precio: los pone el equipo.
+          ...(modo === 'equipo'
+            ? {
+                contact_phone: a.contactPhone.trim(),
+                pago_movil_bank: pagoMovil ? a.pagoMovilBank : '',
+                pago_movil_phone: a.pagoMovilPhone.trim(),
+              }
+            : {}),
+        }),
     // Sin precio no va nada: la clínica nace sin ficha del directorio.
     ...(precio !== null ? { consultation_price_cur: String(precio), consultation_currency: a.consultationCurrency } : {}),
   }
@@ -436,6 +459,7 @@ export function leerSolicitud(raw: unknown): SolicitudDeAfiliacion {
     id: t(r.id),
     status: estado === 'approved' || estado === 'rejected' ? estado : 'pending',
     alta: {
+      medicalCenterId: null,
       ownerName: t(r.owner_name),
       doctorTitle: comoTitulo(r.doctor_title) ?? '',
       ownerDocument: t(r.owner_document),
@@ -493,13 +517,23 @@ export type CuentaDePagoDeClinica = {
   pagoMovilBank: string | null
   updatedAt: string | null
   updatedByName: string | null
+  /** Si la cuenta se hereda del centro médico al que pertenece el especialista. */
+  fromCenter: boolean
+  medicalCenterId: string | null
+  medicalCenterName: string | null
 }
+
+/** Los campos bancarios que se copian o editan (de una clínica o de un centro). */
+export type DatosDeCuentaBancaria = Pick<
+  CuentaDePagoDeClinica,
+  'bank' | 'accountHolder' | 'holderDocument' | 'accountNumber' | 'pagoMovilPhone' | 'pagoMovilBank'
+>
 
 /** `admin_merchant_payout_account`. `null` si la clínica todavía no tiene. */
 export function leerCuentaDePago(raw: unknown): CuentaDePagoDeClinica | null {
   const r = filaONula(raw)
   if (!r) return null
-  const cuenta = {
+  const cuenta: CuentaDePagoDeClinica = {
     bank: textoONulo(r.bank),
     accountHolder: textoONulo(r.account_holder),
     holderDocument: textoONulo(r.holder_document),
@@ -508,6 +542,9 @@ export function leerCuentaDePago(raw: unknown): CuentaDePagoDeClinica | null {
     pagoMovilBank: textoONulo(r.pago_movil_bank),
     updatedAt: textoONulo(r.updated_at),
     updatedByName: textoONulo(r.updated_by_name),
+    fromCenter: r.from_center === true,
+    medicalCenterId: textoONulo(r.medical_center_id),
+    medicalCenterName: textoONulo(r.medical_center_name),
   }
   const vacia = !cuenta.accountNumber && !cuenta.pagoMovilPhone && !cuenta.accountHolder
   return vacia ? null : cuenta
@@ -522,7 +559,7 @@ export type BorradorDeCuenta = {
   pagoMovilBank: string
 }
 
-export function borradorDeCuenta(c: CuentaDePagoDeClinica | null): BorradorDeCuenta {
+export function borradorDeCuenta(c: DatosDeCuentaBancaria | null): BorradorDeCuenta {
   return {
     bank: c?.bank ?? '',
     accountHolder: c?.accountHolder ?? '',
@@ -590,7 +627,7 @@ export function formatoCuenta(numeroDeCuenta: string): string {
  * Las líneas que se copian para hacer la transferencia, cada una con su
  * rótulo y su valor tal cual lo pide el banco (sin espacios en la cuenta).
  */
-export function lineasParaCopiar(c: CuentaDePagoDeClinica): Array<{ rotulo: string; valor: string }> {
+export function lineasParaCopiar(c: DatosDeCuentaBancaria): Array<{ rotulo: string; valor: string }> {
   const lineas: Array<{ rotulo: string; valor: string | null }> = [
     { rotulo: 'Titular', valor: c.accountHolder },
     { rotulo: 'Cédula o RIF', valor: c.holderDocument },
@@ -603,7 +640,7 @@ export function lineasParaCopiar(c: CuentaDePagoDeClinica): Array<{ rotulo: stri
 }
 
 /** Todo en un solo texto, para pegarlo en el banco o en un chat. */
-export function textoParaCopiar(c: CuentaDePagoDeClinica): string {
+export function textoParaCopiar(c: DatosDeCuentaBancaria): string {
   return lineasParaCopiar(c)
     .map((l) => `${l.rotulo}: ${l.valor}`)
     .join('\n')

@@ -70,6 +70,8 @@ export function leerFilaLocal(v: unknown): FilaLocal {
     nombre: texto(l.nombre, 'Sin nombre'),
     estado: VALORES_ESTADO_LOCAL.find((e) => e === l.estado) ?? null,
     ciudad: textoONulo(l.ciudad),
+    medicalCenterId: textoONulo(l.medical_center_id),
+    medicalCenterName: textoONulo(l.medical_center_name),
     consumoUsd: numero(l.consumo_usd),
     consumos,
     ticketMedioUsd: consumos > 0 ? numeroONulo(l.ticket_medio_usd) : null,
@@ -102,6 +104,8 @@ function leerSerie(v: unknown, n: number): SerieDeLocal {
   return {
     merchantId: texto(s.merchant_id),
     nombre: texto(s.nombre, 'Sin nombre'),
+    medicalCenterId: textoONulo(s.medical_center_id),
+    medicalCenterName: textoONulo(s.medical_center_name),
     primerConsumo: comoDia(s.primer_consumo) ?? null,
     consumoUsd: serie(s.consumo_usd, n),
     consumos: serie(s.consumos, n),
@@ -140,6 +144,8 @@ function leerCohortes(v: unknown, semanas: ReadonlyArray<string>): CohortesDeLoc
   return {
     merchantId: texto(c.merchant_id),
     nombre: texto(c.nombre, 'Sin nombre'),
+    medicalCenterId: textoONulo(c.medical_center_id),
+    medicalCenterName: textoONulo(c.medical_center_name),
     semanas: semanas.map((semana) => {
       const s = porSemana.get(semana)
       return { semana, cuota1: leerCuota(s?.cuota_1), cuota2: leerCuota(s?.cuota_2) }
@@ -178,6 +184,7 @@ export function leerLocalesDeLaSemana(data: unknown): LocalesDeLaSemana {
     cierre: { lunes: comoDia(cierre.lunes) ?? '', pasado: booleano(cierre.pasado) },
     graciaDias: numero(r.gracia_dias),
     local: textoONulo(r.local),
+    medicalCenterId: textoONulo(r.medical_center_id),
     // Se reordena por consumo aunque la base ya lo mande así: el primero es
     // «el que más consumió» y no puede depender de un `order by`.
     locales: comoLista(r.locales)
@@ -191,6 +198,48 @@ export function leerLocalesDeLaSemana(data: unknown): LocalesDeLaSemana {
     cohortes: {
       semanas: semanasCohorte,
       locales: comoLista(cohortes.locales).map((c) => leerCohortes(c, semanasCohorte)),
+    },
+  }
+}
+
+export type OpcionCentroMetricas = {
+  id: string
+  nombre: string
+  cantidad: number
+}
+
+/** Centros médicos presentes en la semana, ordenados alfabéticamente con su conteo de especialistas. */
+export function centrosEnLocales(d: LocalesDeLaSemana): OpcionCentroMetricas[] {
+  const mapa = new Map<string, OpcionCentroMetricas>()
+  for (const l of d.locales) {
+    if (!l.medicalCenterId || !l.medicalCenterName) continue
+    const previo = mapa.get(l.medicalCenterId)
+    if (previo) previo.cantidad += 1
+    else mapa.set(l.medicalCenterId, { id: l.medicalCenterId, nombre: l.medicalCenterName, cantidad: 1 })
+  }
+  return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/**
+ * Filtra las filas, series y cohortes por centro médico (`uuid`) o solo médicos
+ * independientes (`'independientes'`). Sin filtro, devuelve `d` tal cual.
+ */
+export function filtrarPorCentro(d: LocalesDeLaSemana, centro: string | undefined): LocalesDeLaSemana {
+  if (!centro) return d
+  const coincide = (centerId: string | null) =>
+    centro === 'independientes' ? centerId === null : centerId === centro
+
+  return {
+    ...d,
+    medicalCenterId: centro === 'independientes' ? null : centro,
+    locales: d.locales.filter((l) => coincide(l.medicalCenterId)),
+    series: {
+      semanas: d.series.semanas,
+      locales: d.series.locales.filter((s) => coincide(s.medicalCenterId)),
+    },
+    cohortes: {
+      semanas: d.cohortes.semanas,
+      locales: d.cohortes.locales.filter((c) => coincide(c.medicalCenterId)),
     },
   }
 }

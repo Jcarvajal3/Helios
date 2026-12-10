@@ -79,25 +79,25 @@ console.log('\n── Los grupos de cada forma ───────────
 igual(gruposDe(interpretar('')), ['recientes', 'atajos'], 'sin texto: Recientes y los atajos')
 igual(
   gruposDe(interpretar('maria')),
-  ['pantallas', 'acciones', 'personas', 'locales', 'cifras', 'terminos'],
-  'un nombre: el catálogo primero, luego pacientes y clínicas',
+  ['pantallas', 'acciones', 'personas', 'centros', 'locales', 'cifras', 'terminos'],
+  'un nombre: el catálogo primero, luego pacientes, centros y clínicas',
 )
 igual(
   gruposDe(interpretar('m')),
-  ['pantallas', 'acciones', 'locales', 'cifras', 'terminos'],
+  ['pantallas', 'acciones', 'centros', 'locales', 'cifras', 'terminos'],
   'una letra: sin pacientes',
 )
 igual(gruposDe(interpretar('#1043')), ['consumos'], '«#1043»: solo financiamientos')
 igual(gruposDe(interpretar('ref 649498')), ['pagos'], '«ref 649498»: solo pagos')
 igual(gruposDe(interpretar('0414-1234567')), ['personas'], 'un teléfono: pacientes')
 igual(gruposDe(interpretar('V-12345678')), ['personas'], 'una cédula: pacientes')
-igual(gruposDe(interpretar('J-12345678-9')), ['locales'], 'un RIF: clínicas')
+igual(gruposDe(interpretar('J-12345678-9')), ['centros', 'locales'], 'un RIF: centros y clínicas')
 igual(
   gruposDe(interpretar('1043')),
-  ['consumos', 'pagos', 'personas', 'locales'],
+  ['consumos', 'pagos', 'personas', 'centros', 'locales'],
   'un número suelto: de lo exacto a lo aproximado',
 )
-igual(gruposDe(interpretar('0000999111')), ['pagos', 'personas', 'locales'], 'sin orden posible, no se pregunta por financiamientos')
+igual(gruposDe(interpretar('0000999111')), ['pagos', 'personas', 'centros', 'locales'], 'sin orden posible, no se pregunta por financiamientos')
 
 console.log(fallos === 0 ? '\nTODO BIEN' : `\n${fallos} FALLOS`)
 process.exit(fallos === 0 ? 0 : 1)

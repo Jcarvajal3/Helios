@@ -646,5 +646,64 @@ comprueba(motivoDelNombreDeEspecialidad('psiquiatría', sin)?.includes('principa
 comprueba(motivoDelNombreDeEspecialidad('<b>hola</b>', sin) !== null, 'sin etiquetas')
 comprueba(limpiarNombreDeEspecialidad('  Medicina   del  dolor ') === 'Medicina del dolor', 'se limpia lo tecleado')
 
+console.log('── Centros médicos en el directorio ──────────────────────────')
+{
+  const enCentro = leerDirectorio([
+    {
+      merchant_id: 'mc-m1',
+      name: 'Dra. Sofía Méndez',
+      specialty: 'Dermatología',
+      specialty_key: 'dermatologia',
+      address: 'Av. Principal, piso 4',
+      city: 'Caracas',
+      whatsapp: '+582125551234',
+      medical_center_id: 'c-1',
+      medical_center_name: 'Centro Médico Ávila',
+    },
+  ])[0]
+  comprueba(
+    enCentro.centroMedicoId === 'c-1' && enCentro.centroMedico === 'Centro Médico Ávila',
+    'leerDirectorio lee medical_center_id y medical_center_name',
+    enCentro,
+  )
+  comprueba(
+    filtrarDirectorio([enCentro], { q: 'avila' }).length === 1,
+    'buscar por el nombre del centro médico encuentra al especialista',
+  )
+  const schemaCentro = directorioEnSchema([enCentro], 'https://conhelios.com/directorio').itemListElement[0].item
+  comprueba(
+    schemaCentro.worksFor?.name === 'Centro Médico Ávila',
+    'schema.org incluye worksFor cuando pertenece a un centro médico',
+    schemaCentro,
+  )
+
+  const tableroCentro = leerTablero({
+    medicos: [
+      {
+        merchant_id: 'mc-m1',
+        clinic_name: 'Dra. Sofía Méndez',
+        medical_center_id: 'c-1',
+        medical_center_name: 'Centro Médico Ávila',
+        listing: { name: 'Dra. Sofía Méndez', specialty_key: 'dermatologia', whatsapp: '+582125551234' },
+        base: { name: 'Dra. Sofía Méndez', specialty_key: 'dermatologia', whatsapp: '+582125551234' },
+      },
+    ],
+  }).medicos[0]
+  comprueba(
+    tableroCentro.centroMedicoId === 'c-1' && tableroCentro.centroMedico === 'Centro Médico Ávila',
+    'leerTablero lee medical_center_id y medical_center_name de admin_directorio',
+    tableroCentro,
+  )
+  comprueba(
+    filtrarMedicos([tableroCentro], { q: 'avila', ver: 'todos' }).length === 1,
+    'filtrarMedicos en superadmin busca también por centro médico',
+  )
+  comprueba(
+    comoTarjetaPublica('mc-m1', tableroCentro.tarjeta, { id: tableroCentro.centroMedicoId, nombre: tableroCentro.centroMedico })
+      .centroMedico === 'Centro Médico Ávila',
+    'comoTarjetaPublica conserva el centro médico para la vista previa',
+  )
+}
+
 console.log(fallos === 0 ? '\nTodo bien.' : `\n${fallos} fallo(s).`)
 if (fallos > 0) process.exit(1)

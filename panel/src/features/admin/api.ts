@@ -446,6 +446,11 @@ export type MerchantRow = {
   consultorio: string | null
   /** El teléfono del perfil del médico (`merchants.phone`), tal como se cargó. */
   phone: string | null
+  /** Centro médico al que pertenece el especialista, si aplica (`merchants.medical_center_id`). */
+  medicalCenterId: string | null
+  medicalCenterName: string | null
+  medicalCenterPhone: string | null
+  contactPhone: string | null
 }
 
 export async function fetchMerchants(): Promise<MerchantRow[]> {
@@ -476,6 +481,10 @@ export async function fetchMerchants(): Promise<MerchantRow[]> {
     ownerName: (row.owner_name as string | null) ?? null,
     consultorio: textoONulo(row.consultorio),
     phone: textoONulo(row.phone),
+    medicalCenterId: textoONulo(row.medical_center_id),
+    medicalCenterName: textoONulo(row.medical_center_name),
+    medicalCenterPhone: textoONulo(row.medical_center_phone),
+    contactPhone: textoONulo(row.contact_phone),
   }))
 }
 
@@ -500,8 +509,17 @@ export async function fetchMerchants(): Promise<MerchantRow[]> {
  * `installments` y la vista es `security_invoker`: la misma consulta desde el
  * panel del comercio volvería en cero sin dar error.
  */
+/** Una fila de pagos puede ser un médico independiente o un centro médico consolidado. */
+export type TipoDeEntidadPago = 'merchant' | 'center'
+
 export type MerchantPayable = {
-  merchantId: string
+  /** `'center'` en una fila consolidada de centro médico; `'merchant'` en un médico independiente. */
+  entityType?: TipoDeEntidadPago
+  merchantId: string | null
+  medicalCenterId?: string | null
+  medicalCenterName?: string | null
+  /** Cantidad de especialistas con saldo en la fila (1 en médicos independientes). */
+  doctorsCount?: number
   merchantName: string
   /**
    * El médico titular con su título («Dra. Nadia Khabbaze»): es como lo conoce
@@ -558,7 +576,11 @@ export async function fetchMerchantPayables(): Promise<MerchantPayable[]> {
   if (error) throw error
 
   return (data as Array<Record<string, unknown>>).map((row) => ({
-    merchantId: row.merchant_id as string,
+    entityType: row.entity_type === 'center' ? 'center' : 'merchant',
+    merchantId: textoONulo(row.merchant_id),
+    medicalCenterId: textoONulo(row.medical_center_id),
+    medicalCenterName: textoONulo(row.medical_center_name),
+    doctorsCount: numeroONulo(row.doctors_count) ?? 1,
     merchantName: row.merchant_name as string,
     doctorName: (row.doctor_name as string | null) ?? (row.merchant_name as string),
     taxId: (row.tax_id as string | null) ?? null,
@@ -820,9 +842,12 @@ export async function fetchSettlementRuns(): Promise<SettlementRun[]> {
   }))
 }
 
-/** Un comercio dentro de un día de pago concreto. Sin proyección: lo que fue. */
+/** Un comercio o centro médico dentro de un día de pago concreto. Sin proyección: lo que fue. */
 export type RunPayable = {
-  merchantId: string
+  entityType: TipoDeEntidadPago
+  merchantId: string | null
+  medicalCenterId: string | null
+  doctorsCount: number
   merchantName: string
   taxId: string | null
   isTest: boolean
@@ -840,7 +865,10 @@ export async function fetchRunPayables(runDate: string): Promise<RunPayable[]> {
   if (error) throw error
 
   return (data as Array<Record<string, unknown>>).map((row) => ({
-    merchantId: row.merchant_id as string,
+    entityType: row.entity_type === 'center' ? 'center' : 'merchant',
+    merchantId: textoONulo(row.merchant_id),
+    medicalCenterId: textoONulo(row.medical_center_id),
+    doctorsCount: numeroONulo(row.doctors_count) ?? 1,
     merchantName: row.merchant_name as string,
     taxId: (row.tax_id as string | null) ?? null,
     isTest: Boolean(row.is_test),
@@ -1026,8 +1054,12 @@ export async function uploadPayoutReceipt(params: {
  * y la que se coteja contra el extracto es la primera.
  */
 export type Payout = {
+  entityType: TipoDeEntidadPago
   id: string
-  merchantId: string
+  merchantId: string | null
+  medicalCenterId: string | null
+  centerPayoutId: string | null
+  doctorsCount: number
   merchantName: string
   isTest: boolean
   paidOn: string
@@ -1056,6 +1088,8 @@ export type Payout = {
   saldoUsd?: number | null
 }
 
+export type MerchantPayoutRow = Payout
+
 export type PayoutFilters = {
   merchantId?: string | null
   from?: string | null
@@ -1079,8 +1113,12 @@ export async function fetchMerchantPayouts(filters: PayoutFilters = {}): Promise
 
 function mapPayout(row: Record<string, unknown>): Payout {
   return {
+    entityType: row.entity_type === 'center' ? 'center' : 'merchant',
     id: String(row.id),
-    merchantId: row.merchant_id as string,
+    merchantId: textoONulo(row.merchant_id),
+    medicalCenterId: textoONulo(row.medical_center_id),
+    centerPayoutId: textoONulo(row.center_payout_id),
+    doctorsCount: numeroONulo(row.doctors_count) ?? 1,
     merchantName: row.merchant_name as string,
     isTest: Boolean(row.is_test),
     paidOn: String(row.paid_on),
@@ -1429,6 +1467,12 @@ export type DatosDeLaClinica = {
   address: string | null
   /** El nombre del consultorio o centro médico; el de la clínica es el de su titular. */
   consultorio: string | null
+  /** Teléfono de contacto en el directorio (`merchants.contact_phone`). */
+  contactPhone: string | null
+  /** Centro médico al que pertenece el especialista (`merchants.medical_center_id`). */
+  medicalCenterId: string | null
+  medicalCenterName: string | null
+  medicalCenterPhone: string | null
 }
 
 /** El médico titular de la clínica (`admin_set_merchant_owner`). */
@@ -1481,6 +1525,10 @@ export async function fetchMerchantDetail(merchantId: string): Promise<MerchantD
       email: textoONulo(raw.profile.email),
       address: textoONulo(raw.profile.address),
       consultorio: textoONulo(raw.profile.consultorio),
+      contactPhone: textoONulo(raw.profile.contact_phone),
+      medicalCenterId: textoONulo(raw.profile.medical_center_id),
+      medicalCenterName: textoONulo(raw.profile.medical_center_name),
+      medicalCenterPhone: textoONulo(raw.profile.medical_center_phone),
     },
     titular: {
       ownerName: textoONulo(raw.profile.owner_name),

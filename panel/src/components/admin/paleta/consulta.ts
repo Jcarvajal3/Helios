@@ -57,6 +57,7 @@ export type IdGrupo =
   | 'pantallas'
   | 'acciones'
   | 'personas'
+  | 'centros'
   | 'locales'
   | 'consumos'
   | 'pagos'
@@ -71,6 +72,7 @@ export const TITULO_DE_GRUPO: Record<IdGrupo, string> = {
   pantallas: 'Ir a',
   acciones: 'Hacer',
   personas: 'Pacientes',
+  centros: 'Centros médicos',
   locales: 'Clínicas',
   consumos: 'Financiamientos',
   pagos: 'Pagos reportados',
@@ -220,13 +222,13 @@ export function interpretar(crudo: string): Consulta {
  */
 const GRUPOS_POR_FORMA: Record<Forma, ReadonlyArray<IdGrupo>> = {
   vacio: ['recientes', 'atajos'],
-  texto: ['pantallas', 'acciones', 'personas', 'locales', 'cifras', 'terminos'],
+  texto: ['pantallas', 'acciones', 'personas', 'centros', 'locales', 'cifras', 'terminos'],
   orden: ['consumos'],
   referencia: ['pagos'],
   telefono: ['personas'],
   cedula: ['personas'],
-  rif: ['locales'],
-  numero: ['consumos', 'pagos', 'personas', 'locales'],
+  rif: ['centros', 'locales'],
+  numero: ['consumos', 'pagos', 'personas', 'centros', 'locales'],
 }
 
 /** Los grupos que tocan para esta consulta, en el orden en que se pintan. */

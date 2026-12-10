@@ -14,6 +14,7 @@ import { Route as ComercioRouteImport } from './routes/_comercio'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AfiliacionRouteImport } from './routes/afiliacion'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as CentroRouteImport } from './routes/centro'
 import { Route as ConsultaMedicaEnCuotasRouteImport } from './routes/consulta-medica-en-cuotas'
 import { Route as ConsultasRouteImport } from './routes/consultas'
 import { Route as CosmetologiaEnCuotasRouteImport } from './routes/cosmetologia-en-cuotas'
@@ -43,6 +44,7 @@ import { Route as AdminAgendaRouteImport } from './routes/admin/agenda'
 import { Route as AdminAjustesRouteImport } from './routes/admin/ajustes'
 import { Route as AdminAlertasRouteImport } from './routes/admin/alertas'
 import { Route as AdminAvisosRouteImport } from './routes/admin/avisos'
+import { Route as AdminCentrosRouteImport } from './routes/admin/centros'
 import { Route as AdminClinicasRouteImport } from './routes/admin/clinicas'
 import { Route as AdminCobranzaRouteImport } from './routes/admin/cobranza'
 import { Route as AdminCobrosRouteImport } from './routes/admin/cobros'
@@ -56,6 +58,15 @@ import { Route as AdminPagosClinicasRouteImport } from './routes/admin/pagos-cli
 import { Route as AdminSeguimientoRouteImport } from './routes/admin/seguimiento'
 import { Route as AdminWhatsappRouteImport } from './routes/admin/whatsapp'
 import { Route as ApiIndexnowRouteImport } from './routes/api.indexnow'
+import { Route as CentroIndexRouteImport } from './routes/centro/index'
+import { Route as CentroComisionesRouteImport } from './routes/centro/comisiones'
+import { Route as CentroCuentaRouteImport } from './routes/centro/cuenta'
+import { Route as CentroFinanciamientosRouteImport } from './routes/centro/financiamientos'
+import { Route as CentroMedicosRouteImport } from './routes/centro/medicos'
+import { Route as CentroMetricasRouteImport } from './routes/centro/metricas'
+import { Route as CentroPagosRouteImport } from './routes/centro/pagos'
+import { Route as CentroPersonalRouteImport } from './routes/centro/personal'
+import { Route as CentroRegistrarRouteImport } from './routes/centro/registrar'
 import { Route as DirectorioEspecialidadRouteImport } from './routes/directorio_.$especialidad'
 import { Route as LabIndexRouteImport } from './routes/lab/index'
 import { Route as LabAjustesRouteImport } from './routes/lab/ajustes'
@@ -70,6 +81,8 @@ import { Route as LegalPrivacidadRouteImport } from './routes/legal.privacidad'
 import { Route as LegalTerminosRouteImport } from './routes/legal.terminos'
 import { Route as MedicoSlugRouteImport } from './routes/medico.$slug'
 import { Route as ComercioFinanciamientosIdRouteImport } from './routes/_comercio/financiamientos_.$id'
+import { Route as AdminCentrosIdRouteImport } from './routes/admin/centros_.$id'
+import { Route as AdminCentrosAltaRouteImport } from './routes/admin/centros_.alta'
 import { Route as AdminClinicasIdRouteImport } from './routes/admin/clinicas_.$id'
 import { Route as AdminClinicasAltaRouteImport } from './routes/admin/clinicas_.alta'
 import { Route as AdminCobrosIdRouteImport } from './routes/admin/cobros_.$id'
@@ -77,6 +90,9 @@ import { Route as AdminComprasIdRouteImport } from './routes/admin/compras_.$id'
 import { Route as AdminFinanciamientosIdRouteImport } from './routes/admin/financiamientos_.$id'
 import { Route as AdminPacientesIdRouteImport } from './routes/admin/pacientes_.$id'
 import { Route as AdminPagosClinicasIdRouteImport } from './routes/admin/pagos-clinicas_.$id'
+import { Route as CentroFinanciamientosIdRouteImport } from './routes/centro/financiamientos_.$id'
+import { Route as AdminPagosClinicasCentroIdRouteImport } from './routes/admin/pagos-clinicas_.centro.$id'
+import { Route as AdminPagosClinicasPagoCentroIdRouteImport } from './routes/admin/pagos-clinicas_.pago-centro.$id'
 import { Route as AdminPagosClinicasPagoIdRouteImport } from './routes/admin/pagos-clinicas_.pago.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +117,11 @@ const AfiliacionRoute = AfiliacionRouteImport.update({
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CentroRoute = CentroRouteImport.update({
+  id: '/centro',
+  path: '/centro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsultaMedicaEnCuotasRoute = ConsultaMedicaEnCuotasRouteImport.update({
@@ -248,6 +269,11 @@ const AdminAvisosRoute = AdminAvisosRouteImport.update({
   path: '/avisos',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCentrosRoute = AdminCentrosRouteImport.update({
+  id: '/centros',
+  path: '/centros',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminClinicasRoute = AdminClinicasRouteImport.update({
   id: '/clinicas',
   path: '/clinicas',
@@ -312,6 +338,51 @@ const ApiIndexnowRoute = ApiIndexnowRouteImport.update({
   id: '/api/indexnow',
   path: '/api/indexnow',
   getParentRoute: () => rootRouteImport,
+} as any)
+const CentroIndexRoute = CentroIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroComisionesRoute = CentroComisionesRouteImport.update({
+  id: '/comisiones',
+  path: '/comisiones',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroCuentaRoute = CentroCuentaRouteImport.update({
+  id: '/cuenta',
+  path: '/cuenta',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroFinanciamientosRoute = CentroFinanciamientosRouteImport.update({
+  id: '/financiamientos',
+  path: '/financiamientos',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroMedicosRoute = CentroMedicosRouteImport.update({
+  id: '/medicos',
+  path: '/medicos',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroMetricasRoute = CentroMetricasRouteImport.update({
+  id: '/metricas',
+  path: '/metricas',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroPagosRoute = CentroPagosRouteImport.update({
+  id: '/pagos',
+  path: '/pagos',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroPersonalRoute = CentroPersonalRouteImport.update({
+  id: '/personal',
+  path: '/personal',
+  getParentRoute: () => CentroRoute,
+} as any)
+const CentroRegistrarRoute = CentroRegistrarRouteImport.update({
+  id: '/registrar',
+  path: '/registrar',
+  getParentRoute: () => CentroRoute,
 } as any)
 const DirectorioEspecialidadRoute = DirectorioEspecialidadRouteImport.update({
   id: '/directorio_/$especialidad',
@@ -384,6 +455,16 @@ const ComercioFinanciamientosIdRoute =
     path: '/financiamientos/$id',
     getParentRoute: () => ComercioRoute,
   } as any)
+const AdminCentrosIdRoute = AdminCentrosIdRouteImport.update({
+  id: '/centros_/$id',
+  path: '/centros/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCentrosAltaRoute = AdminCentrosAltaRouteImport.update({
+  id: '/centros_/alta',
+  path: '/centros/alta',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminClinicasIdRoute = AdminClinicasIdRouteImport.update({
   id: '/clinicas_/$id',
   path: '/clinicas/$id',
@@ -419,6 +500,23 @@ const AdminPagosClinicasIdRoute = AdminPagosClinicasIdRouteImport.update({
   path: '/pagos-clinicas/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const CentroFinanciamientosIdRoute = CentroFinanciamientosIdRouteImport.update({
+  id: '/financiamientos_/$id',
+  path: '/financiamientos/$id',
+  getParentRoute: () => CentroRoute,
+} as any)
+const AdminPagosClinicasCentroIdRoute =
+  AdminPagosClinicasCentroIdRouteImport.update({
+    id: '/pagos-clinicas_/centro/$id',
+    path: '/pagos-clinicas/centro/$id',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminPagosClinicasPagoCentroIdRoute =
+  AdminPagosClinicasPagoCentroIdRouteImport.update({
+    id: '/pagos-clinicas_/pago-centro/$id',
+    path: '/pagos-clinicas/pago-centro/$id',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminPagosClinicasPagoIdRoute =
   AdminPagosClinicasPagoIdRouteImport.update({
     id: '/pagos-clinicas_/pago/$id',
@@ -431,6 +529,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/afiliacion': typeof AfiliacionRoute
   '/agenda': typeof AgendaRoute
+  '/centro': typeof CentroRouteWithChildren
   '/consulta-medica-en-cuotas': typeof ConsultaMedicaEnCuotasRoute
   '/consultas': typeof ConsultasRoute
   '/cosmetologia-en-cuotas': typeof CosmetologiaEnCuotasRoute
@@ -459,6 +558,7 @@ export interface FileRoutesByFullPath {
   '/admin/ajustes': typeof AdminAjustesRoute
   '/admin/alertas': typeof AdminAlertasRoute
   '/admin/avisos': typeof AdminAvisosRoute
+  '/admin/centros': typeof AdminCentrosRoute
   '/admin/clinicas': typeof AdminClinicasRoute
   '/admin/cobranza': typeof AdminCobranzaRoute
   '/admin/cobros': typeof AdminCobrosRoute
@@ -472,6 +572,14 @@ export interface FileRoutesByFullPath {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
+  '/centro/comisiones': typeof CentroComisionesRoute
+  '/centro/cuenta': typeof CentroCuentaRoute
+  '/centro/financiamientos': typeof CentroFinanciamientosRoute
+  '/centro/medicos': typeof CentroMedicosRoute
+  '/centro/metricas': typeof CentroMetricasRoute
+  '/centro/pagos': typeof CentroPagosRoute
+  '/centro/personal': typeof CentroPersonalRoute
+  '/centro/registrar': typeof CentroRegistrarRoute
   '/directorio/$especialidad': typeof DirectorioEspecialidadRoute
   '/lab/ajustes': typeof LabAjustesRoute
   '/lab/catalogo': typeof LabCatalogoRoute
@@ -485,8 +593,11 @@ export interface FileRoutesByFullPath {
   '/legal/terminos': typeof LegalTerminosRoute
   '/medico/$slug': typeof MedicoSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/centro/': typeof CentroIndexRoute
   '/lab/': typeof LabIndexRoute
   '/financiamientos/$id': typeof ComercioFinanciamientosIdRoute
+  '/admin/centros/$id': typeof AdminCentrosIdRoute
+  '/admin/centros/alta': typeof AdminCentrosAltaRoute
   '/admin/clinicas/$id': typeof AdminClinicasIdRoute
   '/admin/clinicas/alta': typeof AdminClinicasAltaRoute
   '/admin/cobros/$id': typeof AdminCobrosIdRoute
@@ -494,6 +605,9 @@ export interface FileRoutesByFullPath {
   '/admin/financiamientos/$id': typeof AdminFinanciamientosIdRoute
   '/admin/pacientes/$id': typeof AdminPacientesIdRoute
   '/admin/pagos-clinicas/$id': typeof AdminPagosClinicasIdRoute
+  '/centro/financiamientos/$id': typeof CentroFinanciamientosIdRoute
+  '/admin/pagos-clinicas/centro/$id': typeof AdminPagosClinicasCentroIdRoute
+  '/admin/pagos-clinicas/pago-centro/$id': typeof AdminPagosClinicasPagoCentroIdRoute
   '/admin/pagos-clinicas/pago/$id': typeof AdminPagosClinicasPagoIdRoute
 }
 export interface FileRoutesByTo {
@@ -527,6 +641,7 @@ export interface FileRoutesByTo {
   '/admin/ajustes': typeof AdminAjustesRoute
   '/admin/alertas': typeof AdminAlertasRoute
   '/admin/avisos': typeof AdminAvisosRoute
+  '/admin/centros': typeof AdminCentrosRoute
   '/admin/clinicas': typeof AdminClinicasRoute
   '/admin/cobranza': typeof AdminCobranzaRoute
   '/admin/cobros': typeof AdminCobrosRoute
@@ -540,6 +655,14 @@ export interface FileRoutesByTo {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
+  '/centro/comisiones': typeof CentroComisionesRoute
+  '/centro/cuenta': typeof CentroCuentaRoute
+  '/centro/financiamientos': typeof CentroFinanciamientosRoute
+  '/centro/medicos': typeof CentroMedicosRoute
+  '/centro/metricas': typeof CentroMetricasRoute
+  '/centro/pagos': typeof CentroPagosRoute
+  '/centro/personal': typeof CentroPersonalRoute
+  '/centro/registrar': typeof CentroRegistrarRoute
   '/directorio/$especialidad': typeof DirectorioEspecialidadRoute
   '/lab/ajustes': typeof LabAjustesRoute
   '/lab/catalogo': typeof LabCatalogoRoute
@@ -553,8 +676,11 @@ export interface FileRoutesByTo {
   '/legal/terminos': typeof LegalTerminosRoute
   '/medico/$slug': typeof MedicoSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/centro': typeof CentroIndexRoute
   '/lab': typeof LabIndexRoute
   '/financiamientos/$id': typeof ComercioFinanciamientosIdRoute
+  '/admin/centros/$id': typeof AdminCentrosIdRoute
+  '/admin/centros/alta': typeof AdminCentrosAltaRoute
   '/admin/clinicas/$id': typeof AdminClinicasIdRoute
   '/admin/clinicas/alta': typeof AdminClinicasAltaRoute
   '/admin/cobros/$id': typeof AdminCobrosIdRoute
@@ -562,6 +688,9 @@ export interface FileRoutesByTo {
   '/admin/financiamientos/$id': typeof AdminFinanciamientosIdRoute
   '/admin/pacientes/$id': typeof AdminPacientesIdRoute
   '/admin/pagos-clinicas/$id': typeof AdminPagosClinicasIdRoute
+  '/centro/financiamientos/$id': typeof CentroFinanciamientosIdRoute
+  '/admin/pagos-clinicas/centro/$id': typeof AdminPagosClinicasCentroIdRoute
+  '/admin/pagos-clinicas/pago-centro/$id': typeof AdminPagosClinicasPagoCentroIdRoute
   '/admin/pagos-clinicas/pago/$id': typeof AdminPagosClinicasPagoIdRoute
 }
 export interface FileRoutesById {
@@ -571,6 +700,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/afiliacion': typeof AfiliacionRoute
   '/agenda': typeof AgendaRoute
+  '/centro': typeof CentroRouteWithChildren
   '/consulta-medica-en-cuotas': typeof ConsultaMedicaEnCuotasRoute
   '/consultas': typeof ConsultasRoute
   '/cosmetologia-en-cuotas': typeof CosmetologiaEnCuotasRoute
@@ -599,6 +729,7 @@ export interface FileRoutesById {
   '/admin/ajustes': typeof AdminAjustesRoute
   '/admin/alertas': typeof AdminAlertasRoute
   '/admin/avisos': typeof AdminAvisosRoute
+  '/admin/centros': typeof AdminCentrosRoute
   '/admin/clinicas': typeof AdminClinicasRoute
   '/admin/cobranza': typeof AdminCobranzaRoute
   '/admin/cobros': typeof AdminCobrosRoute
@@ -612,6 +743,14 @@ export interface FileRoutesById {
   '/admin/seguimiento': typeof AdminSeguimientoRoute
   '/admin/whatsapp': typeof AdminWhatsappRoute
   '/api/indexnow': typeof ApiIndexnowRoute
+  '/centro/comisiones': typeof CentroComisionesRoute
+  '/centro/cuenta': typeof CentroCuentaRoute
+  '/centro/financiamientos': typeof CentroFinanciamientosRoute
+  '/centro/medicos': typeof CentroMedicosRoute
+  '/centro/metricas': typeof CentroMetricasRoute
+  '/centro/pagos': typeof CentroPagosRoute
+  '/centro/personal': typeof CentroPersonalRoute
+  '/centro/registrar': typeof CentroRegistrarRoute
   '/directorio_/$especialidad': typeof DirectorioEspecialidadRoute
   '/lab/ajustes': typeof LabAjustesRoute
   '/lab/catalogo': typeof LabCatalogoRoute
@@ -625,8 +764,11 @@ export interface FileRoutesById {
   '/legal/terminos': typeof LegalTerminosRoute
   '/medico/$slug': typeof MedicoSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/centro/': typeof CentroIndexRoute
   '/lab/': typeof LabIndexRoute
   '/_comercio/financiamientos_/$id': typeof ComercioFinanciamientosIdRoute
+  '/admin/centros_/$id': typeof AdminCentrosIdRoute
+  '/admin/centros_/alta': typeof AdminCentrosAltaRoute
   '/admin/clinicas_/$id': typeof AdminClinicasIdRoute
   '/admin/clinicas_/alta': typeof AdminClinicasAltaRoute
   '/admin/cobros_/$id': typeof AdminCobrosIdRoute
@@ -634,6 +776,9 @@ export interface FileRoutesById {
   '/admin/financiamientos_/$id': typeof AdminFinanciamientosIdRoute
   '/admin/pacientes_/$id': typeof AdminPacientesIdRoute
   '/admin/pagos-clinicas_/$id': typeof AdminPagosClinicasIdRoute
+  '/centro/financiamientos_/$id': typeof CentroFinanciamientosIdRoute
+  '/admin/pagos-clinicas_/centro/$id': typeof AdminPagosClinicasCentroIdRoute
+  '/admin/pagos-clinicas_/pago-centro/$id': typeof AdminPagosClinicasPagoCentroIdRoute
   '/admin/pagos-clinicas_/pago/$id': typeof AdminPagosClinicasPagoIdRoute
 }
 export interface FileRouteTypes {
@@ -643,6 +788,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/afiliacion'
     | '/agenda'
+    | '/centro'
     | '/consulta-medica-en-cuotas'
     | '/consultas'
     | '/cosmetologia-en-cuotas'
@@ -671,6 +817,7 @@ export interface FileRouteTypes {
     | '/admin/ajustes'
     | '/admin/alertas'
     | '/admin/avisos'
+    | '/admin/centros'
     | '/admin/clinicas'
     | '/admin/cobranza'
     | '/admin/cobros'
@@ -684,6 +831,14 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
+    | '/centro/comisiones'
+    | '/centro/cuenta'
+    | '/centro/financiamientos'
+    | '/centro/medicos'
+    | '/centro/metricas'
+    | '/centro/pagos'
+    | '/centro/personal'
+    | '/centro/registrar'
     | '/directorio/$especialidad'
     | '/lab/ajustes'
     | '/lab/catalogo'
@@ -697,8 +852,11 @@ export interface FileRouteTypes {
     | '/legal/terminos'
     | '/medico/$slug'
     | '/admin/'
+    | '/centro/'
     | '/lab/'
     | '/financiamientos/$id'
+    | '/admin/centros/$id'
+    | '/admin/centros/alta'
     | '/admin/clinicas/$id'
     | '/admin/clinicas/alta'
     | '/admin/cobros/$id'
@@ -706,6 +864,9 @@ export interface FileRouteTypes {
     | '/admin/financiamientos/$id'
     | '/admin/pacientes/$id'
     | '/admin/pagos-clinicas/$id'
+    | '/centro/financiamientos/$id'
+    | '/admin/pagos-clinicas/centro/$id'
+    | '/admin/pagos-clinicas/pago-centro/$id'
     | '/admin/pagos-clinicas/pago/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -739,6 +900,7 @@ export interface FileRouteTypes {
     | '/admin/ajustes'
     | '/admin/alertas'
     | '/admin/avisos'
+    | '/admin/centros'
     | '/admin/clinicas'
     | '/admin/cobranza'
     | '/admin/cobros'
@@ -752,6 +914,14 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
+    | '/centro/comisiones'
+    | '/centro/cuenta'
+    | '/centro/financiamientos'
+    | '/centro/medicos'
+    | '/centro/metricas'
+    | '/centro/pagos'
+    | '/centro/personal'
+    | '/centro/registrar'
     | '/directorio/$especialidad'
     | '/lab/ajustes'
     | '/lab/catalogo'
@@ -765,8 +935,11 @@ export interface FileRouteTypes {
     | '/legal/terminos'
     | '/medico/$slug'
     | '/admin'
+    | '/centro'
     | '/lab'
     | '/financiamientos/$id'
+    | '/admin/centros/$id'
+    | '/admin/centros/alta'
     | '/admin/clinicas/$id'
     | '/admin/clinicas/alta'
     | '/admin/cobros/$id'
@@ -774,6 +947,9 @@ export interface FileRouteTypes {
     | '/admin/financiamientos/$id'
     | '/admin/pacientes/$id'
     | '/admin/pagos-clinicas/$id'
+    | '/centro/financiamientos/$id'
+    | '/admin/pagos-clinicas/centro/$id'
+    | '/admin/pagos-clinicas/pago-centro/$id'
     | '/admin/pagos-clinicas/pago/$id'
   id:
     | '__root__'
@@ -782,6 +958,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/afiliacion'
     | '/agenda'
+    | '/centro'
     | '/consulta-medica-en-cuotas'
     | '/consultas'
     | '/cosmetologia-en-cuotas'
@@ -810,6 +987,7 @@ export interface FileRouteTypes {
     | '/admin/ajustes'
     | '/admin/alertas'
     | '/admin/avisos'
+    | '/admin/centros'
     | '/admin/clinicas'
     | '/admin/cobranza'
     | '/admin/cobros'
@@ -823,6 +1001,14 @@ export interface FileRouteTypes {
     | '/admin/seguimiento'
     | '/admin/whatsapp'
     | '/api/indexnow'
+    | '/centro/comisiones'
+    | '/centro/cuenta'
+    | '/centro/financiamientos'
+    | '/centro/medicos'
+    | '/centro/metricas'
+    | '/centro/pagos'
+    | '/centro/personal'
+    | '/centro/registrar'
     | '/directorio_/$especialidad'
     | '/lab/ajustes'
     | '/lab/catalogo'
@@ -836,8 +1022,11 @@ export interface FileRouteTypes {
     | '/legal/terminos'
     | '/medico/$slug'
     | '/admin/'
+    | '/centro/'
     | '/lab/'
     | '/_comercio/financiamientos_/$id'
+    | '/admin/centros_/$id'
+    | '/admin/centros_/alta'
     | '/admin/clinicas_/$id'
     | '/admin/clinicas_/alta'
     | '/admin/cobros_/$id'
@@ -845,6 +1034,9 @@ export interface FileRouteTypes {
     | '/admin/financiamientos_/$id'
     | '/admin/pacientes_/$id'
     | '/admin/pagos-clinicas_/$id'
+    | '/centro/financiamientos_/$id'
+    | '/admin/pagos-clinicas_/centro/$id'
+    | '/admin/pagos-clinicas_/pago-centro/$id'
     | '/admin/pagos-clinicas_/pago/$id'
   fileRoutesById: FileRoutesById
 }
@@ -854,6 +1046,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AfiliacionRoute: typeof AfiliacionRoute
   AgendaRoute: typeof AgendaRoute
+  CentroRoute: typeof CentroRouteWithChildren
   ConsultaMedicaEnCuotasRoute: typeof ConsultaMedicaEnCuotasRoute
   ConsultasRoute: typeof ConsultasRoute
   CosmetologiaEnCuotasRoute: typeof CosmetologiaEnCuotasRoute
@@ -912,6 +1105,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/centro': {
+      id: '/centro'
+      path: '/centro'
+      fullPath: '/centro'
+      preLoaderRoute: typeof CentroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/consulta-medica-en-cuotas': {
@@ -1117,6 +1317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAvisosRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/centros': {
+      id: '/admin/centros'
+      path: '/centros'
+      fullPath: '/admin/centros'
+      preLoaderRoute: typeof AdminCentrosRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/clinicas': {
       id: '/admin/clinicas'
       path: '/clinicas'
@@ -1207,6 +1414,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/indexnow'
       preLoaderRoute: typeof ApiIndexnowRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/centro/': {
+      id: '/centro/'
+      path: '/'
+      fullPath: '/centro/'
+      preLoaderRoute: typeof CentroIndexRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/comisiones': {
+      id: '/centro/comisiones'
+      path: '/comisiones'
+      fullPath: '/centro/comisiones'
+      preLoaderRoute: typeof CentroComisionesRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/cuenta': {
+      id: '/centro/cuenta'
+      path: '/cuenta'
+      fullPath: '/centro/cuenta'
+      preLoaderRoute: typeof CentroCuentaRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/financiamientos': {
+      id: '/centro/financiamientos'
+      path: '/financiamientos'
+      fullPath: '/centro/financiamientos'
+      preLoaderRoute: typeof CentroFinanciamientosRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/medicos': {
+      id: '/centro/medicos'
+      path: '/medicos'
+      fullPath: '/centro/medicos'
+      preLoaderRoute: typeof CentroMedicosRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/metricas': {
+      id: '/centro/metricas'
+      path: '/metricas'
+      fullPath: '/centro/metricas'
+      preLoaderRoute: typeof CentroMetricasRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/pagos': {
+      id: '/centro/pagos'
+      path: '/pagos'
+      fullPath: '/centro/pagos'
+      preLoaderRoute: typeof CentroPagosRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/personal': {
+      id: '/centro/personal'
+      path: '/personal'
+      fullPath: '/centro/personal'
+      preLoaderRoute: typeof CentroPersonalRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/centro/registrar': {
+      id: '/centro/registrar'
+      path: '/registrar'
+      fullPath: '/centro/registrar'
+      preLoaderRoute: typeof CentroRegistrarRouteImport
+      parentRoute: typeof CentroRoute
     }
     '/directorio_/$especialidad': {
       id: '/directorio_/$especialidad'
@@ -1306,6 +1576,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComercioFinanciamientosIdRouteImport
       parentRoute: typeof ComercioRoute
     }
+    '/admin/centros_/$id': {
+      id: '/admin/centros_/$id'
+      path: '/centros/$id'
+      fullPath: '/admin/centros/$id'
+      preLoaderRoute: typeof AdminCentrosIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/centros_/alta': {
+      id: '/admin/centros_/alta'
+      path: '/centros/alta'
+      fullPath: '/admin/centros/alta'
+      preLoaderRoute: typeof AdminCentrosAltaRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/clinicas_/$id': {
       id: '/admin/clinicas_/$id'
       path: '/clinicas/$id'
@@ -1355,6 +1639,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPagosClinicasIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/centro/financiamientos_/$id': {
+      id: '/centro/financiamientos_/$id'
+      path: '/financiamientos/$id'
+      fullPath: '/centro/financiamientos/$id'
+      preLoaderRoute: typeof CentroFinanciamientosIdRouteImport
+      parentRoute: typeof CentroRoute
+    }
+    '/admin/pagos-clinicas_/centro/$id': {
+      id: '/admin/pagos-clinicas_/centro/$id'
+      path: '/pagos-clinicas/centro/$id'
+      fullPath: '/admin/pagos-clinicas/centro/$id'
+      preLoaderRoute: typeof AdminPagosClinicasCentroIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/pagos-clinicas_/pago-centro/$id': {
+      id: '/admin/pagos-clinicas_/pago-centro/$id'
+      path: '/pagos-clinicas/pago-centro/$id'
+      fullPath: '/admin/pagos-clinicas/pago-centro/$id'
+      preLoaderRoute: typeof AdminPagosClinicasPagoCentroIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/pagos-clinicas_/pago/$id': {
       id: '/admin/pagos-clinicas_/pago/$id'
       path: '/pagos-clinicas/pago/$id'
@@ -1398,6 +1703,7 @@ interface AdminRouteChildren {
   AdminAjustesRoute: typeof AdminAjustesRoute
   AdminAlertasRoute: typeof AdminAlertasRoute
   AdminAvisosRoute: typeof AdminAvisosRoute
+  AdminCentrosRoute: typeof AdminCentrosRoute
   AdminClinicasRoute: typeof AdminClinicasRoute
   AdminCobranzaRoute: typeof AdminCobranzaRoute
   AdminCobrosRoute: typeof AdminCobrosRoute
@@ -1411,6 +1717,8 @@ interface AdminRouteChildren {
   AdminSeguimientoRoute: typeof AdminSeguimientoRoute
   AdminWhatsappRoute: typeof AdminWhatsappRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminCentrosIdRoute: typeof AdminCentrosIdRoute
+  AdminCentrosAltaRoute: typeof AdminCentrosAltaRoute
   AdminClinicasIdRoute: typeof AdminClinicasIdRoute
   AdminClinicasAltaRoute: typeof AdminClinicasAltaRoute
   AdminCobrosIdRoute: typeof AdminCobrosIdRoute
@@ -1418,6 +1726,8 @@ interface AdminRouteChildren {
   AdminFinanciamientosIdRoute: typeof AdminFinanciamientosIdRoute
   AdminPacientesIdRoute: typeof AdminPacientesIdRoute
   AdminPagosClinicasIdRoute: typeof AdminPagosClinicasIdRoute
+  AdminPagosClinicasCentroIdRoute: typeof AdminPagosClinicasCentroIdRoute
+  AdminPagosClinicasPagoCentroIdRoute: typeof AdminPagosClinicasPagoCentroIdRoute
   AdminPagosClinicasPagoIdRoute: typeof AdminPagosClinicasPagoIdRoute
 }
 
@@ -1426,6 +1736,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAjustesRoute: AdminAjustesRoute,
   AdminAlertasRoute: AdminAlertasRoute,
   AdminAvisosRoute: AdminAvisosRoute,
+  AdminCentrosRoute: AdminCentrosRoute,
   AdminClinicasRoute: AdminClinicasRoute,
   AdminCobranzaRoute: AdminCobranzaRoute,
   AdminCobrosRoute: AdminCobrosRoute,
@@ -1439,6 +1750,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSeguimientoRoute: AdminSeguimientoRoute,
   AdminWhatsappRoute: AdminWhatsappRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminCentrosIdRoute: AdminCentrosIdRoute,
+  AdminCentrosAltaRoute: AdminCentrosAltaRoute,
   AdminClinicasIdRoute: AdminClinicasIdRoute,
   AdminClinicasAltaRoute: AdminClinicasAltaRoute,
   AdminCobrosIdRoute: AdminCobrosIdRoute,
@@ -1446,10 +1759,41 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminFinanciamientosIdRoute: AdminFinanciamientosIdRoute,
   AdminPacientesIdRoute: AdminPacientesIdRoute,
   AdminPagosClinicasIdRoute: AdminPagosClinicasIdRoute,
+  AdminPagosClinicasCentroIdRoute: AdminPagosClinicasCentroIdRoute,
+  AdminPagosClinicasPagoCentroIdRoute: AdminPagosClinicasPagoCentroIdRoute,
   AdminPagosClinicasPagoIdRoute: AdminPagosClinicasPagoIdRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface CentroRouteChildren {
+  CentroComisionesRoute: typeof CentroComisionesRoute
+  CentroCuentaRoute: typeof CentroCuentaRoute
+  CentroFinanciamientosRoute: typeof CentroFinanciamientosRoute
+  CentroMedicosRoute: typeof CentroMedicosRoute
+  CentroMetricasRoute: typeof CentroMetricasRoute
+  CentroPagosRoute: typeof CentroPagosRoute
+  CentroPersonalRoute: typeof CentroPersonalRoute
+  CentroRegistrarRoute: typeof CentroRegistrarRoute
+  CentroIndexRoute: typeof CentroIndexRoute
+  CentroFinanciamientosIdRoute: typeof CentroFinanciamientosIdRoute
+}
+
+const CentroRouteChildren: CentroRouteChildren = {
+  CentroComisionesRoute: CentroComisionesRoute,
+  CentroCuentaRoute: CentroCuentaRoute,
+  CentroFinanciamientosRoute: CentroFinanciamientosRoute,
+  CentroMedicosRoute: CentroMedicosRoute,
+  CentroMetricasRoute: CentroMetricasRoute,
+  CentroPagosRoute: CentroPagosRoute,
+  CentroPersonalRoute: CentroPersonalRoute,
+  CentroRegistrarRoute: CentroRegistrarRoute,
+  CentroIndexRoute: CentroIndexRoute,
+  CentroFinanciamientosIdRoute: CentroFinanciamientosIdRoute,
+}
+
+const CentroRouteWithChildren =
+  CentroRoute._addFileChildren(CentroRouteChildren)
 
 interface LabRouteChildren {
   LabAjustesRoute: typeof LabAjustesRoute
@@ -1483,6 +1827,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AfiliacionRoute: AfiliacionRoute,
   AgendaRoute: AgendaRoute,
+  CentroRoute: CentroRouteWithChildren,
   ConsultaMedicaEnCuotasRoute: ConsultaMedicaEnCuotasRoute,
   ConsultasRoute: ConsultasRoute,
   CosmetologiaEnCuotasRoute: CosmetologiaEnCuotasRoute,

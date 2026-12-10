@@ -2,12 +2,14 @@ import { PANTALLAS, buscarEnCatalogo } from '@/features/admin/catalogo'
 import type { Entrada } from '@/features/admin/catalogo'
 import { TODOS_LOS_ESPACIOS } from '@/features/admin/espacios'
 import type { MerchantRow } from '@/features/admin/api'
+import type { CentroMedicoRow } from '@/features/admin/centros/centros'
 import type { ChargeRow } from '@/features/admin/ops'
 import type { UserRow } from '@/features/admin/users'
 import { TITULO_DE_GRUPO, enElGrupo, gruposDe } from './consulta'
 import type { Consulta, IdGrupo } from './consulta'
 import type { PagoEncontrado } from './fuentes'
 import {
+  opcionDeCentro,
   opcionDeConsumo,
   opcionDeEntrada,
   opcionDeLocal,
@@ -55,12 +57,15 @@ export type DatosDePaleta = {
   esSuperAdmin: boolean
   recientes: ReadonlyArray<Reciente>
   personas: Fuente<UserRow>
+  centros?: Fuente<CentroMedicoRow>
   locales: Fuente<MerchantRow>
   consumos: Fuente<ChargeRow>
   pagos: Fuente<PagoEncontrado>
   /** Si se ofrece «Preguntarle al asistente». Solo donde hay asistente. */
   preguntar?: boolean
 }
+
+const VACIA: Fuente<never> = { estado: 'listo', filas: [] }
 
 type Contenido = { estado: EstadoGrupo; opciones: ReadonlyArray<Opcion> }
 
@@ -117,6 +122,8 @@ export function construirGrupos(d: DatosDePaleta): Grupo[] {
         return deFuente(grupo, d.personas, (filas) =>
           ordenarPersonas(filas, c).slice(0, POR_GRUPO).map(opcionDePersona),
         )
+      case 'centros':
+        return deFuente(grupo, d.centros ?? VACIA, (filas) => buscarLocales(filas, c).map(opcionDeCentro))
       case 'locales':
         return deFuente(grupo, d.locales, (filas) => buscarLocales(filas, c).map(opcionDeLocal))
       case 'consumos':

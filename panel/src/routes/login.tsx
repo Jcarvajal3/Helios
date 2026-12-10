@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
   ArrowLeft,
@@ -15,6 +15,8 @@ import { Rotulo } from '@/components/portada/piezas'
 import { NO_INDEXAR } from '@/config/sitio'
 import './login-personaje.css'
 import { fetchPlatformAdmin } from '@/features/admin/api'
+import { useSession } from '@/features/auth/session'
+import { fetchCenterContext } from '@/features/centro/session'
 import { FUENTES_DE_LA_PORTADA } from '@/lib/fuentes'
 import { describeError, supabase } from '@/lib/supabase'
 
@@ -88,15 +90,39 @@ function Campo({
 const ENTRADA =
   'login-entrada h-[52px] w-full rounded-2xl border border-portada-linea bg-white px-4 text-[1rem] tracking-[-0.01em] text-portada-tinta placeholder:text-portada-tinta-3/60 transition-[border-color,box-shadow] duration-300 outline-none hover:border-portada-tinta/20 focus:border-portada-azul focus:shadow-[0_0_0_4px_rgba(4,94,243,0.12)]'
 
+/** Decide a qué panel aterrizar según la cuenta autenticada. */
+async function destinoTrasEntrar(): Promise<'/admin' | '/centro' | '/registrar'> {
+  const admin = await fetchPlatformAdmin().catch(() => null)
+  if (admin) return '/admin'
+  const center = await fetchCenterContext().catch(() => null)
+  if (center) return '/centro'
+  return '/registrar'
+}
+
 function Login() {
   const navigate = useNavigate()
+  const session = useSession()
+  const iniciandoRef = useRef(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // Si ya hay sesión iniciada al abrir `/login`, redirige al panel correcto.
+  useEffect(() => {
+    if (!session || iniciandoRef.current) return
+    let cancelado = false
+    void destinoTrasEntrar().then((destino) => {
+      if (!cancelado) void navigate({ to: destino, replace: true })
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [session, navigate])
+
   async function signIn() {
+    iniciandoRef.current = true
     setBusy(true)
     setError(null)
 
@@ -105,6 +131,7 @@ function Login() {
       password,
     })
     if (err) {
+      iniciandoRef.current = false
       setBusy(false)
 
       // Unas credenciales malas se contestan en genérico A PROPÓSITO: decir
@@ -127,13 +154,12 @@ function Login() {
       return
     }
 
-    // Un mismo login sirve a dos paneles. Sin esto, el equipo de Helios
-    // aterriza en el panel de la clínica y recibe un "esta cuenta no es de
-    // una clínica" que parece un error cuando en realidad se entró bien.
-    const admin = await fetchPlatformAdmin().catch(() => null)
+    // Un mismo login sirve a los tres paneles: equipo de Helios (`/admin`),
+    // centros médicos (`/centro`) y especialistas individuales (`/registrar`).
+    const destino = await destinoTrasEntrar()
     setBusy(false)
 
-    void navigate({ to: admin ? '/admin' : '/registrar' })
+    void navigate({ to: destino })
   }
 
   const listo = !busy && email !== '' && password !== ''

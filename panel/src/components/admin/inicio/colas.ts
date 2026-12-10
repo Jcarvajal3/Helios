@@ -134,7 +134,7 @@ export function resumirPagoDeHoy(liquidaciones: ReadonlyArray<MerchantPayable>):
     cantidad: deHoy.length,
     detalle: deHoy.length > 0 ? `${formatUsd(usd)} por transferir hoy` : null,
     plazo: 'hoy',
-    ids: deHoy.map((m) => m.merchantId),
+    ids: deHoy.map((m) => (m.entityType === 'center' && m.medicalCenterId ? `center:${m.medicalCenterId}` : (m.merchantId ?? m.merchantName))),
   })
 }
 
@@ -145,7 +145,9 @@ export function resumirPagosALocales(liquidaciones: ReadonlyArray<MerchantPayabl
     cantidad: totales.localesAtrasados,
     detalle: totales.localesAtrasados > 0 ? `${formatUsd(totales.atrasado)} sin transferir` : null,
     plazo: 'pasado',
-    ids: liquidaciones.filter((m) => !m.isTest && m.overdueUsd > 0).map((m) => m.merchantId),
+    ids: liquidaciones
+      .filter((m) => !m.isTest && m.overdueUsd > 0)
+      .map((m) => (m.entityType === 'center' && m.medicalCenterId ? `center:${m.medicalCenterId}` : (m.merchantId ?? m.merchantName))),
   })
 }
 

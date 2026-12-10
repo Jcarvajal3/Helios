@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy } from 'lucide-react'
 
@@ -15,6 +16,7 @@ import {
   Seccion,
   Select,
   SkeletonList,
+  claseDeBoton,
   formatDateTime,
 } from '@/components/ui'
 import { BANKS } from '@/features/admin/banks'
@@ -26,7 +28,7 @@ import {
   lineasParaCopiar,
   textoParaCopiar,
 } from '@/features/admin/clinicas/clinicas'
-import type { BorradorDeCuenta, CuentaDePagoDeClinica } from '@/features/admin/clinicas/clinicas'
+import type { BorradorDeCuenta, CuentaDePagoDeClinica, DatosDeCuentaBancaria } from '@/features/admin/clinicas/clinicas'
 import { SOLO_SUPER_ADMIN, useIsSuperAdmin } from '@/features/admin/role'
 import { LETRAS_TITULAR } from '@/lib/documento'
 import { describeError } from '@/lib/supabase'
@@ -38,17 +40,29 @@ import { describeError } from '@/lib/supabase'
  * queda en la bitácora; cambiar una que ya existe pide escribir CAMBIAR: un
  * dígito mal puesto manda un pago a otra cuenta.
  */
-export function CuentaDePago({ merchantId }: { merchantId: string }) {
+export function CuentaDePago({
+  merchantId,
+  medicalCenterId,
+  medicalCenterName,
+}: {
+  merchantId: string
+  medicalCenterId?: string | null
+  medicalCenterName?: string | null
+}) {
   const cuenta = useQuery(consultaCuentaDePago(merchantId))
   const [editando, setEditando] = useState(false)
   const isSuperAdmin = useIsSuperAdmin()
+
+  const centerId = cuenta.data?.medicalCenterId ?? medicalCenterId ?? null
+  const centerName = cuenta.data?.medicalCenterName ?? medicalCenterName ?? null
+  const heredadaDelCentro = cuenta.data?.fromCenter === true || !!centerId
 
   return (
     <Seccion
       titulo="Cuenta de pago"
       info="A dónde se le transfiere a la clínica lo de sus consultas y las comisiones de su personal. Sale al registrar cada transferencia, con botones para copiar."
       controles={
-        cuenta.data !== undefined && !editando ? (
+        !heredadaDelCentro && cuenta.data !== undefined && !editando ? (
           <Button
             size="sm"
             variant="tonal"
@@ -67,7 +81,45 @@ export function CuentaDePago({ merchantId }: { merchantId: string }) {
           <NoSePudoLeer onReintentar={() => void cuenta.refetch()} />
         </Card>
       )}
-      {cuenta.data !== undefined &&
+      {heredadaDelCentro && cuenta.data !== undefined && (
+        <div className="flex flex-col gap-4">
+          <Callout
+            tone="info"
+            titulo={`Los pagos de este especialista van a la cuenta de ${centerName ?? 'su centro médico'}`}
+            accion={
+              centerId ? (
+                <Link
+                  to="/admin/centros/$id"
+                  params={{ id: centerId }}
+                  search={{ tab: 'cuenta' }}
+                  className={`whitespace-nowrap ${claseDeBoton('tonal', 'sm')}`}
+                >
+                  Ver cuenta del centro
+                </Link>
+              ) : undefined
+            }
+          >
+            La cuenta de pago se administra desde la ficha del centro médico y se comparte con todos sus especialistas.
+          </Callout>
+          {cuenta.data ? (
+            <Card>
+              <DatosParaCopiar cuenta={cuenta.data} />
+              {cuenta.data.updatedAt && (
+                <p className="mt-4 type-panel-caption text-on-surface-variant">
+                  Cambiada el {formatDateTime(cuenta.data.updatedAt)}
+                  {cuenta.data.updatedByName ? ` por ${cuenta.data.updatedByName}` : ''}.
+                </p>
+              )}
+            </Card>
+          ) : (
+            <Callout tone="warning" titulo="El centro médico no tiene cuenta de pago configurada">
+              Configura la cuenta desde la ficha del centro médico antes del próximo pago.
+            </Callout>
+          )}
+        </div>
+      )}
+      {!heredadaDelCentro &&
+        cuenta.data !== undefined &&
         (editando ? (
           <EditarCuenta merchantId={merchantId} actual={cuenta.data} onClose={() => setEditando(false)} />
         ) : cuenta.data ? (
@@ -93,7 +145,7 @@ export function CuentaDePago({ merchantId }: { merchantId: string }) {
  * La cuenta, línea a línea, cada una con su botón de copiar, y uno para
  * copiarla entera. Es lo que se pega en el banco al hacer la transferencia.
  */
-export function DatosParaCopiar({ cuenta }: { cuenta: CuentaDePagoDeClinica }) {
+export function DatosParaCopiar({ cuenta }: { cuenta: DatosDeCuentaBancaria }) {
   return (
     <div className="flex flex-col gap-2">
       <dl className="flex flex-col gap-1.5">
@@ -212,8 +264,6 @@ function EditarCuenta({
                 accountNumber: cambio.payload.account_number ?? null,
                 pagoMovilPhone: cambio.payload.pago_movil_phone ?? null,
                 pagoMovilBank: cambio.payload.pago_movil_bank ?? null,
-                updatedAt: null,
-                updatedByName: null,
               }}
             />
           }

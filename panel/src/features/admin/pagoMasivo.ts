@@ -23,9 +23,16 @@ export type CuentaADebitar = {
   accountNumber: string
 }
 
-/** Una clínica con algo en el pago de hoy, con su cuenta de pago. */
+/** Una fila del pago masivo puede ser un médico independiente o un centro médico consolidado. */
+export type TipoDeDestinoMasivo = 'merchant' | 'center'
+
+/** Una clínica o centro médico con algo en el pago de hoy, con su cuenta de pago. */
 export type ClinicaDelPagoMasivo = {
-  merchantId: string
+  entityType: TipoDeDestinoMasivo
+  merchantId: string | null
+  medicalCenterId: string | null
+  /** Cantidad de especialistas agrupados en la fila (1 en médicos independientes). */
+  doctorsCount: number
   merchantName: string
   isTest: boolean
   email: string | null
@@ -44,6 +51,15 @@ export type ClinicaDelPagoMasivo = {
   pendingEur: number
   /** En bolívares a la BCV de hoy de cada moneda. `null` si falta una tasa. */
   pendingVes: number | null
+}
+
+/** Clave estable para filas mixtas (médico independiente o centro médico). */
+export function claveDestino(
+  c: Pick<ClinicaDelPagoMasivo, 'entityType' | 'merchantId' | 'medicalCenterId'>,
+): string {
+  return c.entityType === 'center'
+    ? `center:${c.medicalCenterId ?? ''}`
+    : `merchant:${c.merchantId ?? ''}`
 }
 
 export type HojaDePagoMasivo = {
@@ -67,23 +83,30 @@ export function leerHojaDePagoMasivo(raw: unknown): HojaDePagoMasivo {
       d && cuenta
         ? { bankName: textoONulo(d.bank_name), holderName: textoONulo(d.holder_name), accountNumber: cuenta }
         : null,
-    merchants: filas(r.merchants).map((m) => ({
-      merchantId: String(m.merchant_id),
-      merchantName: String(m.merchant_name ?? ''),
-      isTest: Boolean(m.is_test),
-      email: textoONulo(m.email),
-      hasPayoutAccount: Boolean(m.has_payout_account),
-      bank: textoONulo(m.bank),
-      accountHolder: textoONulo(m.account_holder),
-      holderDocument: textoONulo(m.holder_document),
-      accountNumber: textoONulo(m.account_number),
-      pagoMovilPhone: textoONulo(m.pago_movil_phone),
-      lineas: numero(m.lineas),
-      pendingUsd: numero(m.pending_usd),
-      pendingUsdPart: numero(m.pending_usd_part),
-      pendingEur: numero(m.pending_eur),
-      pendingVes: numeroONulo(m.pending_ves),
-    })),
+    merchants: filas(r.merchants).map((m) => {
+      const entityType: TipoDeDestinoMasivo =
+        m.entity_type === 'center' || textoONulo(m.medical_center_id) !== null ? 'center' : 'merchant'
+      return {
+        entityType,
+        merchantId: textoONulo(m.merchant_id),
+        medicalCenterId: textoONulo(m.medical_center_id),
+        doctorsCount: numeroONulo(m.doctors_count) ?? 1,
+        merchantName: String(m.merchant_name ?? ''),
+        isTest: Boolean(m.is_test),
+        email: textoONulo(m.email),
+        hasPayoutAccount: Boolean(m.has_payout_account),
+        bank: textoONulo(m.bank),
+        accountHolder: textoONulo(m.account_holder),
+        holderDocument: textoONulo(m.holder_document),
+        accountNumber: textoONulo(m.account_number),
+        pagoMovilPhone: textoONulo(m.pago_movil_phone),
+        lineas: numero(m.lineas),
+        pendingUsd: numero(m.pending_usd),
+        pendingUsdPart: numero(m.pending_usd_part),
+        pendingEur: numero(m.pending_eur),
+        pendingVes: numeroONulo(m.pending_ves),
+      }
+    }),
   }
 }
 
@@ -212,6 +235,8 @@ export function repartirPagoMasivo(
 }
 
 function motivoParaDejarFuera(c: ClinicaDelPagoMasivo): string | null {
+  if (c.entityType === 'center' && !c.medicalCenterId) return 'Falta el identificador del centro médico.'
+  if (c.entityType === 'merchant' && !c.merchantId) return 'Falta el identificador de la clínica.'
   if (!c.hasPayoutAccount) return 'No tiene cuenta de pago.'
   if (!cuentaDelBanco(c.accountNumber)) {
     return c.pagoMovilPhone
@@ -335,9 +360,11 @@ export function nombreDelArchivo(fechaPago: string): string {
 // los bolívares, la fecha y la referencia del archivo.
 
 /** Las filas del archivo como las guarda `admin_create_bulk_payout`, en orden. */
-/** Una fila del archivo para `admin_create_bulk_payout`. */
-export type LineaParaGuardar = {
-  merchant_id: string
+/** Una fila del archivo para `admin_create_bulk_payout` (clínica o centro médico, nunca ambos). */
+export type LineaParaGuardar = (
+  | { merchant_id: string; medical_center_id?: never }
+  | { medical_center_id: string; merchant_id?: never }
+) & {
   reference: string
   amount_ves: number
   beneficiary_account: string
@@ -349,14 +376,20 @@ export type LineaParaGuardar = {
 export type LineaParaRegistrar = { line_id: string; reference?: string }
 
 export function lineasDelLote(dentro: RepartoDelPagoMasivo['dentro']): LineaParaGuardar[] {
-  return dentro.map(({ clinica, fila }) => ({
-    merchant_id: clinica.merchantId,
-    reference: String(fila.referencia),
-    amount_ves: fila.monto,
-    beneficiary_account: fila.cuentaBeneficiario,
-    beneficiary_id: fila.idBeneficiario,
-    beneficiary_name: fila.nombreBeneficiario,
-  }))
+  return dentro.map(({ clinica, fila }) => {
+    const destino =
+      clinica.entityType === 'center' && clinica.medicalCenterId
+        ? { medical_center_id: clinica.medicalCenterId }
+        : { merchant_id: clinica.merchantId ?? '' }
+    return {
+      ...destino,
+      reference: String(fila.referencia),
+      amount_ves: fila.monto,
+      beneficiary_account: fila.cuentaBeneficiario,
+      beneficiary_id: fila.idBeneficiario,
+      beneficiary_name: fila.nombreBeneficiario,
+    }
+  })
 }
 
 /**
@@ -368,7 +401,9 @@ export type EstadoDeLinea = 'pendiente' | 'registrada' | 'cambio'
 export type LineaDelLote = {
   id: string
   fila: number
-  merchantId: string
+  entityType: TipoDeDestinoMasivo
+  merchantId: string | null
+  medicalCenterId: string | null
   merchantName: string
   liquidaciones: number
   amountUsd: number
@@ -378,6 +413,8 @@ export type LineaDelLote = {
   beneficiaryAccount: string
   beneficiaryName: string
   state: EstadoDeLinea
+  payoutId: string | null
+  centerPayoutId: string | null
   /** La referencia con la que se registró, si ya se registró. */
   payoutReference: string | null
 }
@@ -414,20 +451,29 @@ export function leerLotesDePagoMasivo(raw: unknown): LoteDePagoMasivo[] {
     totalVes: numero(b.total_ves),
     createdAt: String(b.created_at ?? ''),
     createdByName: textoONulo(b.created_by_name),
-    lines: filas(b.lines).map((l) => ({
-      id: String(l.id),
-      fila: numero(l.row_number),
-      merchantId: String(l.merchant_id),
-      merchantName: String(l.merchant_name ?? ''),
-      liquidaciones: numero(l.settlements),
-      amountUsd: numero(l.amount_usd),
-      amountVes: numero(l.amount_ves),
-      reference: String(l.reference ?? ''),
-      beneficiaryAccount: String(l.beneficiary_account ?? ''),
-      beneficiaryName: String(l.beneficiary_name ?? ''),
-      state: estadoDeLinea(l.state),
-      payoutReference: textoONulo(l.payout_reference),
-    })),
+    lines: filas(b.lines).map((l) => {
+      const medicalCenterId = textoONulo(l.medical_center_id)
+      const entityType: TipoDeDestinoMasivo =
+        l.entity_type === 'center' || medicalCenterId !== null ? 'center' : 'merchant'
+      return {
+        id: String(l.id),
+        fila: numero(l.row_number),
+        entityType,
+        merchantId: textoONulo(l.merchant_id),
+        medicalCenterId,
+        merchantName: String(l.merchant_name ?? ''),
+        liquidaciones: numero(l.settlements),
+        amountUsd: numero(l.amount_usd),
+        amountVes: numero(l.amount_ves),
+        reference: String(l.reference ?? ''),
+        beneficiaryAccount: String(l.beneficiary_account ?? ''),
+        beneficiaryName: String(l.beneficiary_name ?? ''),
+        state: estadoDeLinea(l.state),
+        payoutId: textoONulo(l.payout_id),
+        centerPayoutId: textoONulo(l.center_payout_id),
+        payoutReference: textoONulo(l.payout_reference),
+      }
+    }),
   }))
 }
 

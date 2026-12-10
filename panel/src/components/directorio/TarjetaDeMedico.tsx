@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { AtSign, MapPin } from 'lucide-react'
+import { AtSign, Building2, MapPin } from 'lucide-react'
 
 import { IlustracionDeEspecialidad } from './IlustracionDeEspecialidad'
 import { rutaDeFicha } from '@/features/directorio/paginas'
@@ -124,8 +124,16 @@ export function TarjetaDeMedico({
         </div>
       </div>
 
-      {(lugar || red) && (
+      {(medico.centroMedico || lugar || red) && (
         <div className="relative flex flex-col gap-2.5 text-[14.5px] leading-[1.35] text-portada-tinta-2">
+          {medico.centroMedico && (
+            <p className="flex items-center gap-2.5" title={medico.centroMedico}>
+              <Building2 aria-hidden className="size-[17px] shrink-0 text-portada-azul-texto" strokeWidth={1.6} />
+              <span className="line-clamp-1 font-medium text-portada-tinta [overflow-wrap:anywhere]">
+                {medico.centroMedico}
+              </span>
+            </p>
+          )}
           {lugar && (
             <p className="flex items-center gap-2.5" title={lugar}>
               <MapPin aria-hidden className="size-[17px] shrink-0" strokeWidth={1.6} />

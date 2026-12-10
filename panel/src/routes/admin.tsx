@@ -177,7 +177,7 @@ const AGENDA = '/admin/agenda'
 /** Lo que abre cada rol reducido; la primera ruta es a la que se le lleva. */
 const DEL_ROL_REDUCIDO = {
   agenda: { rol: 'Agenda', groups: agendaNavGroups, rutas: [AGENDA] },
-  capacitador: { rol: 'Capacitador', groups: capacitadorNavGroups, rutas: [AGENDA, '/admin/clinicas'] },
+  capacitador: { rol: 'Capacitador', groups: capacitadorNavGroups, rutas: [AGENDA, '/admin/centros', '/admin/clinicas'] },
   cobranza: { rol: 'Cobranza', groups: cobranzaNavGroups, rutas: ['/admin/cobranza'] },
 } as const
 

@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { ChevronDown, CircleCheck } from 'lucide-react'
+import { Building2, ChevronDown, CircleCheck } from 'lucide-react'
 
 import { CampoDocumento } from '@/components/CampoDocumento'
-import { Chip, Input, Segmented, Select } from '@/components/ui'
+import { Callout, Card, Chip, Input, Segmented, Select, SkeletonList, formatPhone } from '@/components/ui'
 import type { Moneda } from '@/components/ui'
 import { BANKS } from '@/features/admin/banks'
+import type { CentroMedicoRow, CuentaDePagoDeCentro } from '@/features/admin/centros/centros'
 import {
   REDES_SOCIALES,
   TITULOS_DEL_MEDICO,
   comoLoNombran,
   digitosDeCuenta,
   formatoCuenta,
+  lineasParaCopiar,
 } from '@/features/admin/clinicas/clinicas'
 import type { AltaDeClinica, RedSocial } from '@/features/admin/clinicas/clinicas'
 import { ESPECIALIDADES } from '@/features/directorio/especialidades'
@@ -54,17 +56,33 @@ const NOMBRES_DE_LA_LISTA: ReadonlySet<string> = new Set(OPCIONES_ESPECIALIDAD.m
  * `ownerDocument` y `taxId` como `altaParaEnviar`, y con la cuenta «del
  * médico» el titular es él.
  */
+export type CentroParaAlta = Pick<CentroMedicoRow, 'id' | 'name' | 'address' | 'city' | 'phone'>
+
+export type CuentaDelCentroParaAlta = {
+  estado: 'cargando' | 'error' | 'listo'
+  cuenta: CuentaDePagoDeCentro | null
+}
+
 export function CamposDeAlta({
   id,
   valor,
   onChange,
   autoFocus = false,
+  centros,
+  cuentaDelCentro,
 }: {
   /** Prefijo de los `id`: dos formularios en la misma página no chocan. */
   id: string
   valor: AltaDeClinica
   onChange: (siguiente: AltaDeClinica) => void
   autoFocus?: boolean
+  /**
+   * Lista de centros médicos activos (solo desde el alta del panel de Helios).
+   * Al elegir uno, hereda su cuenta de pago y su teléfono de contacto del directorio.
+   */
+  centros?: ReadonlyArray<CentroParaAlta>
+  /** Cuenta bancaria del centro elegido, para mostrarla en solo lectura. */
+  cuentaDelCentro?: CuentaDelCentroParaAlta
 }) {
   // La cuenta es del médico si no hay titular o el titular es él.
   const [cuentaPropia, setCuentaPropia] = useState(
@@ -99,6 +117,48 @@ export function CamposDeAlta({
     else emitir({ ...valor, ownerDocument: v, taxId: '' })
   }
 
+  const centroSeleccionado = centros?.find((c) => c.id === valor.medicalCenterId) ?? null
+  const enCentro = !!valor.medicalCenterId
+
+  function cambiarCentro(nuevoId: string) {
+    const anterior = centroSeleccionado
+    const nuevo = centros?.find((c) => c.id === nuevoId) ?? null
+
+    if (nuevo) {
+      const clinicName =
+        !valor.clinicName.trim() || (anterior && valor.clinicName.trim() === anterior.name)
+          ? nuevo.name
+          : valor.clinicName
+      const address =
+        !valor.address.trim() || (anterior && valor.address.trim() === anterior.address)
+          ? nuevo.address
+          : valor.address
+      onChange({
+        ...valor,
+        medicalCenterId: nuevo.id,
+        clinicName,
+        address,
+        contactPhone: '',
+        accountHolder: '',
+        holderDocument: '',
+        bank: '',
+        accountNumber: '',
+        pagoMovilBank: '',
+        pagoMovilPhone: '',
+      })
+      return
+    }
+
+    const clinicName = anterior && valor.clinicName.trim() === anterior.name ? '' : valor.clinicName
+    const address = anterior && valor.address.trim() === anterior.address ? '' : valor.address
+    emitir({
+      ...valor,
+      medicalCenterId: null,
+      clinicName,
+      address,
+    })
+  }
+
   const banco = bancoDeCuenta(valor.accountNumber)
   const digitos = digitosDeCuenta(valor.accountNumber).length
   // «Otra» no dice cuál: el rótulo solo nombra la red cuando se sabe.
@@ -106,6 +166,33 @@ export function CamposDeAlta({
 
   return (
     <div className="flex flex-col gap-6">
+      {centros && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 flex items-center gap-2 type-panel-section text-on-surface">
+            <Building2 size={18} aria-hidden className="text-on-surface-variant" />
+            Centro médico (opcional)
+          </legend>
+          <Card className="flex flex-col gap-3">
+            <Select
+              id={`${id}-centro-medico`}
+              label="¿Pertenece a un centro médico aliado?"
+              value={valor.medicalCenterId ?? ''}
+              placeholder="Ninguno — médico independiente"
+              options={centros.map((c) => ({
+                value: c.id,
+                label: c.city ? `${c.name} · ${c.city}` : c.name,
+              }))}
+              onChange={cambiarCentro}
+            />
+            <p className="type-panel-caption text-on-surface-variant">
+              {centroSeleccionado
+                ? `Afiliado a ${centroSeleccionado.name}: el contacto en el directorio y los pagos de sus consultas se heredan automáticamente del centro médico.`
+                : 'Déjalo en blanco si el médico opera por su cuenta con su propia cuenta bancaria.'}
+            </p>
+          </Card>
+        </fieldset>
+      )}
+
       <Bloque titulo="1. El médico">
         <Input
           id={`${id}-nombre`}
@@ -209,41 +296,62 @@ export function CamposDeAlta({
       <Bloque titulo="2. El consultorio">
         <Input
           id={`${id}-consultorio`}
-          label="Nombre del consultorio o centro"
+          label={enCentro ? 'Nombre del consultorio (heredado del centro, editable)' : 'Nombre del consultorio o centro'}
           value={valor.clinicName}
           onChange={campo('clinicName')}
           autoComplete="organization"
-          placeholder="Consultorio Los Palos Grandes"
+          placeholder={centroSeleccionado?.name ?? 'Consultorio Los Palos Grandes'}
+          hint={enCentro ? 'Puedes añadir el número de consultorio o piso si aplica.' : undefined}
           className="sm:col-span-2"
         />
         <Input
           id={`${id}-direccion`}
-          label="Dirección"
+          label={enCentro ? 'Dirección (heredada del centro, editable)' : 'Dirección'}
           value={valor.address}
           onChange={campo('address')}
           autoComplete="street-address"
-          placeholder="Av. Miranda, Torre Médica, piso 3"
+          placeholder={centroSeleccionado?.address ?? 'Av. Miranda, Torre Médica, piso 3'}
           className="sm:col-span-2"
         />
         <Input
           id={`${id}-telefono`}
-          label="Teléfono personal"
+          label={enCentro ? 'Teléfono personal del médico (WhatsApp bot)' : 'Teléfono personal'}
           value={valor.phone}
           onChange={campo('phone')}
           inputMode="tel"
           autoComplete="tel"
           placeholder="0414 1234567"
+          hint={
+            enCentro
+              ? 'Aunque el directorio muestra el teléfono del centro médico, necesitamos el teléfono personal del médico para activar automáticamente su panel y su acceso al bot de WhatsApp.'
+              : undefined
+          }
+          className={enCentro ? 'sm:col-span-2' : undefined}
         />
-        <Input
-          id={`${id}-telefono-contacto`}
-          label="Teléfono de contacto (opcional)"
-          value={valor.contactPhone}
-          onChange={campo('contactPhone')}
-          inputMode="tel"
-          autoComplete="off"
-          placeholder="0424 7654321"
-          hint="El que sale en su ficha del directorio. En blanco, sale el personal."
-        />
+        {enCentro ? (
+          centroSeleccionado && (
+            <div className="sm:col-span-2">
+              <Callout
+                tone="info"
+                titulo={`Teléfono de contacto en el directorio: ${formatPhone(centroSeleccionado.phone)}`}
+              >
+                Los pacientes que encuentren a este especialista en el directorio público escribirán al WhatsApp de{' '}
+                {centroSeleccionado.name}.
+              </Callout>
+            </div>
+          )
+        ) : (
+          <Input
+            id={`${id}-telefono-contacto`}
+            label="Teléfono de contacto (opcional)"
+            value={valor.contactPhone}
+            onChange={campo('contactPhone')}
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="0424 7654321"
+            hint="El que sale en su ficha del directorio. En blanco, sale el personal."
+          />
+        )}
         <Input
           id={`${id}-correo`}
           label="Correo electrónico"
@@ -294,89 +402,118 @@ export function CamposDeAlta({
       </Bloque>
 
       <Bloque titulo="3. Dónde se le paga">
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <span className="type-panel-label text-on-surface-variant">¿A nombre de quién está la cuenta?</span>
-          <Segmented
-            etiqueta="A nombre de quién está la cuenta"
-            options={[
-              { value: 'propia', label: 'A nombre del médico' },
-              { value: 'otra', label: 'Del consultorio u otra persona' },
-            ]}
-            value={cuentaPropia ? 'propia' : 'otra'}
-            onChange={(v) => {
-              const propia = v === 'propia'
-              setCuentaPropia(propia)
-              emitir(propia ? valor : { ...valor, accountHolder: '', holderDocument: '' }, propia)
-            }}
-          />
-          {cuentaPropia && valor.ownerName.trim() && (
-            <span className="type-panel-caption text-on-surface-variant">
-              Titular: {valor.ownerName.trim()}
-              {valor.ownerDocument ? ` · ${valor.ownerDocument}` : ''}
-            </span>
-          )}
-        </div>
-        {!cuentaPropia && (
+        {enCentro ? (
+          <div className="flex flex-col gap-3 sm:col-span-2">
+            <Callout
+              tone="info"
+              titulo={`Cuenta de pago heredada de ${centroSeleccionado?.name ?? 'su centro médico'}`}
+            >
+              No hace falta cargar datos bancarios: las consultas de este especialista se liquidan directamente en la
+              cuenta compartida del centro médico.
+            </Callout>
+            {cuentaDelCentro?.estado === 'cargando' && <SkeletonList rows={1} />}
+            {cuentaDelCentro?.estado === 'listo' && cuentaDelCentro.cuenta && (
+              <Card tone="inset">
+                <dl className="flex flex-col gap-1.5">
+                  {lineasParaCopiar(cuentaDelCentro.cuenta).map((l) => (
+                    <div key={l.rotulo} className="flex items-center justify-between gap-3">
+                      <dt className="type-panel-caption text-on-surface-variant">{l.rotulo}</dt>
+                      <dd className="font-mono type-panel-body text-on-surface">
+                        {l.rotulo === 'Cuenta' ? formatoCuenta(l.valor) : l.valor}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Card>
+            )}
+          </div>
+        ) : (
           <>
-            <Input
-              id={`${id}-titular`}
-              label="Titular de la cuenta"
-              value={valor.accountHolder}
-              onChange={campo('accountHolder')}
-              placeholder="Consultorio Pérez C.A."
-            />
-            <CampoDocumento
-              id={`${id}-titular-documento`}
-              label="Cédula o RIF del titular"
-              value={valor.holderDocument}
-              onChange={campo('holderDocument')}
-              letras={LETRAS_TITULAR}
-            />
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="type-panel-label text-on-surface-variant">¿A nombre de quién está la cuenta?</span>
+              <Segmented
+                etiqueta="A nombre de quién está la cuenta"
+                options={[
+                  { value: 'propia', label: 'A nombre del médico' },
+                  { value: 'otra', label: 'Del consultorio u otra persona' },
+                ]}
+                value={cuentaPropia ? 'propia' : 'otra'}
+                onChange={(v) => {
+                  const propia = v === 'propia'
+                  setCuentaPropia(propia)
+                  emitir(propia ? valor : { ...valor, accountHolder: '', holderDocument: '' }, propia)
+                }}
+              />
+              {cuentaPropia && valor.ownerName.trim() && (
+                <span className="type-panel-caption text-on-surface-variant">
+                  Titular: {valor.ownerName.trim()}
+                  {valor.ownerDocument ? ` · ${valor.ownerDocument}` : ''}
+                </span>
+              )}
+            </div>
+            {!cuentaPropia && (
+              <>
+                <Input
+                  id={`${id}-titular`}
+                  label="Titular de la cuenta"
+                  value={valor.accountHolder}
+                  onChange={campo('accountHolder')}
+                  placeholder="Consultorio Pérez C.A."
+                />
+                <CampoDocumento
+                  id={`${id}-titular-documento`}
+                  label="Cédula o RIF del titular"
+                  value={valor.holderDocument}
+                  onChange={campo('holderDocument')}
+                  letras={LETRAS_TITULAR}
+                />
+              </>
+            )}
+            <div className="sm:col-span-2">
+              <Input
+                id={`${id}-cuenta`}
+                label="Número de cuenta"
+                value={formatoCuenta(valor.accountNumber)}
+                onChange={(v) => emitir({ ...valor, accountNumber: digitosDeCuenta(v) })}
+                inputMode="numeric"
+                placeholder="0134 0000 0000 0000 0000"
+                error={digitos >= 4 && !banco}
+              />
+              <p className={`mt-1 type-panel-caption ${digitos >= 4 && !banco ? 'text-error' : 'text-on-surface-variant'}`}>
+                {banco ? (
+                  <span className="flex flex-wrap items-center justify-between gap-x-3">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-on-surface">
+                      <CircleCheck size={13} aria-hidden className="text-primary" /> {banco}
+                    </span>
+                    <span className="tabular-nums">{digitos} de 20 dígitos</span>
+                  </span>
+                ) : digitos >= 4 ? (
+                  'No reconocemos el banco por sus 4 primeros dígitos.'
+                ) : (
+                  'Los 20 dígitos: el banco se reconoce por los 4 primeros.'
+                )}
+              </p>
+            </div>
+            <Opcional abierto={conPagoMovil} onAbrir={() => setConPagoMovil(true)} texto="Añadir Pago Móvil (opcional)">
+              <Select
+                id={`${id}-pm-banco`}
+                label="Banco del Pago Móvil"
+                value={valor.pagoMovilBank}
+                placeholder="Sin Pago Móvil"
+                options={OPCIONES_BANCO}
+                onChange={campo('pagoMovilBank')}
+              />
+              <Input
+                id={`${id}-pm-telefono`}
+                label="Teléfono del Pago Móvil"
+                value={valor.pagoMovilPhone}
+                onChange={campo('pagoMovilPhone')}
+                inputMode="tel"
+                placeholder="0414 1234567"
+              />
+            </Opcional>
           </>
         )}
-        <div className="sm:col-span-2">
-          <Input
-            id={`${id}-cuenta`}
-            label="Número de cuenta"
-            value={formatoCuenta(valor.accountNumber)}
-            onChange={(v) => emitir({ ...valor, accountNumber: digitosDeCuenta(v) })}
-            inputMode="numeric"
-            placeholder="0134 0000 0000 0000 0000"
-            error={digitos >= 4 && !banco}
-          />
-          <p className={`mt-1 type-panel-caption ${digitos >= 4 && !banco ? 'text-error' : 'text-on-surface-variant'}`}>
-            {banco ? (
-              <span className="flex flex-wrap items-center justify-between gap-x-3">
-                <span className="inline-flex items-center gap-1.5 font-medium text-on-surface">
-                  <CircleCheck size={13} aria-hidden className="text-primary" /> {banco}
-                </span>
-                <span className="tabular-nums">{digitos} de 20 dígitos</span>
-              </span>
-            ) : digitos >= 4 ? (
-              'No reconocemos el banco por sus 4 primeros dígitos.'
-            ) : (
-              'Los 20 dígitos: el banco se reconoce por los 4 primeros.'
-            )}
-          </p>
-        </div>
-        <Opcional abierto={conPagoMovil} onAbrir={() => setConPagoMovil(true)} texto="Añadir Pago Móvil (opcional)">
-          <Select
-            id={`${id}-pm-banco`}
-            label="Banco del Pago Móvil"
-            value={valor.pagoMovilBank}
-            placeholder="Sin Pago Móvil"
-            options={OPCIONES_BANCO}
-            onChange={campo('pagoMovilBank')}
-          />
-          <Input
-            id={`${id}-pm-telefono`}
-            label="Teléfono del Pago Móvil"
-            value={valor.pagoMovilPhone}
-            onChange={campo('pagoMovilPhone')}
-            inputMode="tel"
-            placeholder="0414 1234567"
-          />
-        </Opcional>
       </Bloque>
     </div>
   )

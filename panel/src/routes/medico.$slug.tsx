@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ArrowUpRight, AtSign, MapPin } from 'lucide-react'
+import { ArrowUpRight, AtSign, Building2, MapPin } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
 import { IlustracionDeEspecialidad } from '@/components/directorio/IlustracionDeEspecialidad'
@@ -143,6 +143,12 @@ function Cabecera({ medico: m, whatsappHelios }: { medico: MedicoDelDirectorio; 
           <p className="mt-4 text-[clamp(1.1rem,1rem+0.5vw,1.35rem)] font-medium leading-snug tracking-[-0.015em] text-portada-azul-texto">
             {especialidad}
           </p>
+          {m.centroMedico && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-portada-linea bg-white/75 px-3.5 py-1 text-[0.92rem] font-medium text-portada-tinta">
+              <Building2 aria-hidden className="size-4 shrink-0 text-portada-azul-texto" strokeWidth={1.7} />
+              {m.centroMedico}
+            </p>
+          )}
 
           {(lugar || red) && (
             <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2.5 text-[1rem] leading-snug text-portada-tinta-2">

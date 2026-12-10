@@ -27,17 +27,20 @@ type Buscable = {
   ownerName?: string | null
   /** El nombre del consultorio («Grupo Médico 708»). Opcional, como el titular. */
   consultorio?: string | null
+  /** Centro médico al que pertenece el especialista, si aplica. */
+  medicalCenterName?: string | null
 }
 
 /**
- * Si el local casa con lo buscado: nombre (el del médico), consultorio,
- * razón social, médico titular o RIF.
+ * Si el local casa con lo buscado: nombre (el del médico), centro médico,
+ * consultorio, razón social, médico titular o RIF.
  */
 export function casaConLaBusqueda(local: Buscable, texto: string): boolean {
   const aguja = normalizarTexto(texto)
   if (aguja === '') return true
 
   if (normalizarTexto(local.name).includes(aguja)) return true
+  if (local.medicalCenterName && normalizarTexto(local.medicalCenterName).includes(aguja)) return true
   if (local.consultorio && normalizarTexto(local.consultorio).includes(aguja)) return true
   if (local.legalName && normalizarTexto(local.legalName).includes(aguja)) return true
   if (local.ownerName && normalizarTexto(local.ownerName).includes(aguja)) return true

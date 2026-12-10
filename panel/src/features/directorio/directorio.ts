@@ -56,6 +56,9 @@ export type MedicoDelDirectorio = {
   slug: string | null
   /** El último cambio de su tarjeta (ISO): el `lastmod` del sitemap. */
   actualizado: string | null
+  /** Centro médico al que pertenece, si atiende dentro de uno. */
+  centroMedicoId: string | null
+  centroMedico: string | null
 }
 
 /** `helios_directorio()` y `helios_directorio_medico()`. Una fila sin WhatsApp no tiene botón: no entra. */
@@ -81,6 +84,8 @@ export function leerDirectorio(raw: unknown): MedicoDelDirectorio[] {
         codigo: textoONulo(r.lead_code),
         slug: textoONulo(r.slug),
         actualizado: textoONulo(r.updated_at),
+        centroMedicoId: textoONulo(r.medical_center_id),
+        centroMedico: textoONulo(r.medical_center_name),
       }
     })
     .filter((m) => m.id !== '' && m.nombre !== '' && m.whatsapp !== '')
@@ -305,7 +310,16 @@ export function normalizar(t: string): string {
 
 function textoDeBusqueda(m: MedicoDelDirectorio): string {
   return normalizar(
-    [m.nombre, m.especialidad, ...clavesDelMedico(m).map(nombreDeEspecialidad), ...m.otrosNombres, m.direccion, m.ciudad, m.usuarioDeRed]
+    [
+      m.nombre,
+      m.centroMedico,
+      m.especialidad,
+      ...clavesDelMedico(m).map(nombreDeEspecialidad),
+      ...m.otrosNombres,
+      m.direccion,
+      m.ciudad,
+      m.usuarioDeRed,
+    ]
       .filter(Boolean)
       .join(' '),
   )
@@ -547,6 +561,7 @@ export function medicoEnSchema(m: MedicoDelDirectorio, urlDeFicha?: string) {
           },
         }
       : {}),
+    ...(m.centroMedico ? { worksFor: { '@type': 'MedicalClinic', name: m.centroMedico } } : {}),
     paymentAccepted: 'Pago en cuotas con Helios, en bolívares por Pago Móvil o transferencia',
     ...(red ? { sameAs: [red.url] } : {}),
   }

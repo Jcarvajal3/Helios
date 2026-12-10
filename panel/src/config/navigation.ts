@@ -202,7 +202,7 @@ const MENU_ADMIN: ReadonlyArray<{
   {
     espacio: 'directorio',
     titulo: 'Directorio',
-    pantallas: ['personas', 'locales', 'consumos', 'directorio-de-medicos'],
+    pantallas: ['personas', 'centros-medicos', 'locales', 'consumos', 'directorio-de-medicos'],
   },
   { espacio: 'ajustes', titulo: 'Ajustes', pantallas: ['ajustes'] },
 ]
@@ -252,7 +252,10 @@ export const agendaNavGroups: NavGroup[] = [{ espacio: 'seguimiento', items: [it
  * aprueba solicitudes (20261102130100). Lo demás le diría que no.
  */
 export const capacitadorNavGroups: NavGroup[] = [
-  { espacio: 'seguimiento', items: [itemDePantalla('agenda'), itemDePantalla('locales')] },
+  {
+    espacio: 'seguimiento',
+    items: [itemDePantalla('agenda'), itemDePantalla('centros-medicos'), itemDePantalla('locales')],
+  },
 ]
 
 /**

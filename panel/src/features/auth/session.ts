@@ -32,6 +32,10 @@ export type StaffContext = {
    *  historial de pagos en cuotas (`merchant_users.solo_registra`). Para un
    *  administrador, siempre false. */
   soloRegistra: boolean
+  /** Centro médico al que pertenece este especialista, si aplica (`merchants.medical_center_id`). */
+  medicalCenterId: string | null
+  medicalCenterName: string | null
+  medicalCenterPhone: string | null
 }
 
 /**
@@ -95,7 +99,7 @@ export async function fetchStaffContext(userId: string): Promise<StaffContext | 
     // sin ellos el comprobante del cobro no dice quién emite.
     .select(
       'merchant_id, branch_id, role, solo_registra, ' +
-        'merchants(name, legal_name, tax_id), ' +
+        'merchants(name, legal_name, tax_id, medical_center_id, medical_centers(name, phone)), ' +
         'merchant_branches(name, address)',
     )
     // El filtro por user_id es imprescindible, no redundante. Antes se
@@ -124,6 +128,8 @@ export async function fetchStaffContext(userId: string): Promise<StaffContext | 
       name: string
       legal_name: string | null
       tax_id: string | null
+      medical_center_id: string | null
+      medical_centers: { name: string; phone: string | null } | null
     } | null
     merchant_branches: { name: string; address: string | null } | null
   }
@@ -145,6 +151,9 @@ export async function fetchStaffContext(userId: string): Promise<StaffContext | 
     branchAddress: row.merchant_branches?.address ?? null,
     role: row.role,
     soloRegistra: row.role === 'cajero' && row.solo_registra === true,
+    medicalCenterId: row.merchants?.medical_center_id ?? null,
+    medicalCenterName: row.merchants?.medical_centers?.name ?? null,
+    medicalCenterPhone: row.merchants?.medical_centers?.phone ?? null,
   }
 }
 

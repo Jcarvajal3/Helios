@@ -104,7 +104,9 @@ export function UnCierreDeCaja({ run }: { run: SettlementRun }) {
       {rows.data && rows.data.length > 0 && (
         <DataTable
           rows={rows.data}
-          rowKey={(m) => m.merchantId}
+          rowKey={(m) =>
+            m.entityType === 'center' ? `center:${m.medicalCenterId ?? ''}` : `merchant:${m.merchantId ?? ''}`
+          }
           columns={COLUMNAS}
           noun={['clínica', 'clínicas']}
           summary={
@@ -120,13 +122,23 @@ export function UnCierreDeCaja({ run }: { run: SettlementRun }) {
           rowTone={(m) => (m.pendienteUsd > SALDADO && run.isPast && !m.isTest ? 'error' : undefined)}
           // El día de pago viaja con el enlace: quien entra desde el pago del
           // 14 quiere ver ese día, no todo lo que se le debe al local.
-          onRowClick={(m) =>
-            void navigate({
-              to: '/admin/pagos-clinicas/$id',
-              params: { id: m.merchantId },
-              search: { cierre: run.runDate },
-            })
-          }
+          onRowClick={(m) => {
+            if (m.entityType === 'center' && m.medicalCenterId) {
+              void navigate({
+                to: '/admin/pagos-clinicas/centro/$id',
+                params: { id: m.medicalCenterId },
+                search: { cierre: run.runDate },
+              })
+              return
+            }
+            if (m.merchantId) {
+              void navigate({
+                to: '/admin/pagos-clinicas/$id',
+                params: { id: m.merchantId },
+                search: { cierre: run.runDate },
+              })
+            }
+          }}
         />
       )}
     </>
@@ -136,27 +148,47 @@ export function UnCierreDeCaja({ run }: { run: SettlementRun }) {
 const COLUMNAS: Array<Column<RunPayable>> = [
   {
     key: 'local',
-    header: 'Clínica',
+    header: 'Clínica / Centro',
     identity: true,
     sort: (m) => m.merchantName,
     csv: (m) => m.merchantName,
-    cell: (m) => (
-      <span className="block">
-        <span className="flex items-center gap-2">
-          <Link
-            to="/admin/clinicas/$id"
-            params={{ id: m.merchantId }}
-            className={ENLACE_EN_CELDA}
-          >
-            {m.merchantName}
-          </Link>
-          {m.isTest && <Badge tone="neutral">Prueba</Badge>}
+    cell: (m) => {
+      const esCentro = m.entityType === 'center' && m.medicalCenterId !== null
+      return (
+        <span className="block">
+          <span className="flex flex-wrap items-center gap-2">
+            {esCentro && m.medicalCenterId ? (
+              <Link
+                to="/admin/centros/$id"
+                params={{ id: m.medicalCenterId }}
+                className={ENLACE_EN_CELDA}
+              >
+                {m.merchantName}
+              </Link>
+            ) : m.merchantId ? (
+              <Link
+                to="/admin/clinicas/$id"
+                params={{ id: m.merchantId }}
+                className={ENLACE_EN_CELDA}
+              >
+                {m.merchantName}
+              </Link>
+            ) : (
+              <span className="font-medium text-on-surface">{m.merchantName}</span>
+            )}
+            {esCentro && (
+              <Badge tone="brand">
+                Centro · {m.doctorsCount} {m.doctorsCount === 1 ? 'especialista' : 'especialistas'}
+              </Badge>
+            )}
+            {m.isTest && <Badge tone="neutral">Prueba</Badge>}
+          </span>
+          <span className="type-panel-caption text-on-surface-variant">
+            {m.lineas} {m.lineas === 1 ? 'liquidación' : 'liquidaciones'}
+          </span>
         </span>
-        <span className="type-panel-caption text-on-surface-variant">
-          {m.lineas} {m.lineas === 1 ? 'liquidación' : 'liquidaciones'}
-        </span>
-      </span>
-    ),
+      )
+    },
   },
   {
     key: 'generado',

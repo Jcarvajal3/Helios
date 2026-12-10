@@ -57,6 +57,9 @@ export type FilaLocal = {
   nombre: string
   estado: EstadoLocal | null
   ciudad: string | null
+  /** Centro médico al que pertenece el especialista, si aplica (`merchants.medical_center_id`). */
+  medicalCenterId: string | null
+  medicalCenterName: string | null
   /** Consumo de la semana, sin la Comisión Helios. */
   consumoUsd: number
   consumos: number
@@ -83,6 +86,8 @@ export type FilaLocal = {
 export type SerieDeLocal = {
   merchantId: string
   nombre: string
+  medicalCenterId: string | null
+  medicalCenterName: string | null
   /** El día de su primer consumo, de toda su historia. */
   primerConsumo: string | null
   consumoUsd: number[]
@@ -119,6 +124,8 @@ export type SemanaDeCohorte = {
 export type CohortesDeLocal = {
   merchantId: string
   nombre: string
+  medicalCenterId: string | null
+  medicalCenterName: string | null
   /** Las ocho semanas, en el orden de `cohortes.semanas`. */
   semanas: SemanaDeCohorte[]
 }
@@ -137,6 +144,7 @@ export type LocalesDeLaSemana = {
   cierre: { lunes: string; pasado: boolean }
   graciaDias: number
   local: string | null
+  medicalCenterId: string | null
   /** De más a menos consumo. Con un local pedido, solo ese. */
   locales: FilaLocal[]
   /** Todos los locales juntos, con o sin local pedido. */

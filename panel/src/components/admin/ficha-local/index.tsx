@@ -8,6 +8,8 @@ import { usePageTitle } from '@/components/layouts/PageAction'
 import { ErrorBox, SkeletonList, Tabs } from '@/components/ui'
 import { fetchMerchantDetail, fetchMerchants } from '@/features/admin/api'
 import type { MerchantDetail, MerchantRow } from '@/features/admin/api'
+import { CLAVE_CENTROS } from '@/features/admin/centros/api'
+import { claveCuentaDePago } from '@/features/admin/clinicas/api'
 import { fichaParaCompartir } from '@/features/admin/clinicas/clinicas'
 import { useEsCapacitador } from '@/features/admin/role'
 import { useDatosDeContrato } from '@/features/admin/clinicas/useDatosDeContrato'
@@ -137,6 +139,8 @@ function refrescarLocal(queryClient: QueryClient, merchantId: string) {
   void queryClient.invalidateQueries({ queryKey: ['merchant-detail', merchantId] })
   void queryClient.invalidateQueries({ queryKey: ['merchants'] })
   void queryClient.invalidateQueries({ queryKey: ['merchant-payables'] })
+  void queryClient.invalidateQueries({ queryKey: claveCuentaDePago(merchantId) })
+  void queryClient.invalidateQueries({ queryKey: CLAVE_CENTROS })
 }
 
 /**
@@ -178,7 +182,7 @@ function FichaLocal({
               datosParaCompartir={fichaParaCompartir({
                 nombre: detalle.titular.doctorName ?? merchant.name,
                 especialidad: detalle.datos.specialty,
-                telefono: detalle.datos.phone,
+                telefono: detalle.datos.medicalCenterPhone ?? detalle.datos.contactPhone ?? detalle.datos.phone,
                 direccion: detalle.datos.address,
                 ciudad: merchant.city,
               })}
@@ -223,7 +227,13 @@ function FichaLocal({
           />
         )}
 
-        {tab === 'cuenta' && <CuentaDePago merchantId={merchantId} />}
+        {tab === 'cuenta' && (
+          <CuentaDePago
+            merchantId={merchantId}
+            medicalCenterId={detalle.datos.medicalCenterId}
+            medicalCenterName={detalle.datos.medicalCenterName}
+          />
+        )}
 
         {/* La misma pantalla que ve el gerente en el panel de su local, más
             el acceso al bot dentro de cada tarjeta (`conBot`), que es cosa

@@ -118,16 +118,24 @@ export function HistoricoTransferencias({
       {payouts.data && payouts.data.length > 0 && (
         <DataTable
           rows={payouts.data}
-          rowKey={(p) => p.id}
+          rowKey={(p) => `${p.entityType}:${p.id}`}
           columns={COLUMNAS}
           noun={['transferencia', 'transferencias']}
           limit={LIMITE}
           // Sin los locales de prueba: es dinero que salió de verdad.
           summary={`${formatUsd(totalTransferido(payouts.data))} transferidos`}
           exportar={{ archivo: `transferencias-a-locales-${hoyCaracas()}` }}
-          onRowClick={(p) =>
+          onRowClick={(p) => {
+            if (p.entityType === 'center') {
+              void navigate({
+                to: '/admin/pagos-clinicas/pago-centro/$id',
+                params: { id: p.centerPayoutId ?? p.id },
+                search: {},
+              })
+              return
+            }
             void navigate({ to: '/admin/pagos-clinicas/pago/$id', params: { id: p.id }, search: {} })
-          }
+          }}
         />
       )}
     </>

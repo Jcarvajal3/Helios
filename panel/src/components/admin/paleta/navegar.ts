@@ -15,6 +15,8 @@ function hrefDe(router: Router, d: Destinatario): string {
       return router.buildLocation(d.destino).href
     case 'persona':
       return router.buildLocation({ to: '/admin/pacientes/$id', params: { id: d.id } }).href
+    case 'centro':
+      return router.buildLocation({ to: '/admin/centros/$id', params: { id: d.id } }).href
     case 'local':
       return router.buildLocation({ to: '/admin/clinicas/$id', params: { id: d.id } }).href
     case 'consumo':

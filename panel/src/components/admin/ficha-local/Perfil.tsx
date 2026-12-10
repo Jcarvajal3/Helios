@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Building2 } from 'lucide-react'
 
 import { LogoPicker } from '@/components/LogoPicker'
 import { useToast } from '@/components/Toast'
-import { Button, Card, Chip, ErrorBox, Input, Seccion, Select } from '@/components/ui'
+import { Button, Callout, Card, Chip, ConfirmDialog, ErrorBox, Input, Seccion, Select, formatPhone } from '@/components/ui'
 import {
   CATEGORIAS_CLINICA,
   MERCHANT_CATEGORY_LABEL,
@@ -18,7 +20,13 @@ import type {
   TitularDeLaClinica,
   TituloDelMedico,
 } from '@/features/admin/api'
-import { guardarTitular } from '@/features/admin/clinicas/api'
+import {
+  CLAVE_CENTROS,
+  asignarCentroAMedico,
+  claveDetalleCentro,
+  consultaCentrosMedicos,
+} from '@/features/admin/centros/api'
+import { claveCuentaDePago, guardarTitular } from '@/features/admin/clinicas/api'
 import { comoLoNombran, pareceCorreo } from '@/features/admin/clinicas/clinicas'
 import { CampoDocumento } from '@/components/CampoDocumento'
 import {
@@ -29,7 +37,12 @@ import {
   rifValido,
   tieneNumero,
 } from '@/lib/documento'
-import { SOLO_QUIEN_EDITA_EL_PERFIL, usePuedeEditarElPerfil } from '@/features/admin/role'
+import {
+  SOLO_QUIEN_EDITA_EL_PERFIL,
+  SOLO_SUPER_ADMIN,
+  useIsSuperAdmin,
+  usePuedeEditarElPerfil,
+} from '@/features/admin/role'
 import { describeError } from '@/lib/supabase'
 import { OtrasEspecialidades } from './OtrasEspecialidades'
 
@@ -81,6 +94,7 @@ export function Perfil({
   }
 
   const cambios = cambiosDeDatos(datos, {
+    ...datos,
     specialty,
     mppsNumber: mpps,
     phone,
@@ -115,6 +129,13 @@ export function Perfil({
 
   return (
     <div className="flex flex-col gap-shell-gap-block">
+      <CentroMedicoDeLaClinica
+        key={datos.medicalCenterId ?? 'independiente'}
+        merchantId={merchantId}
+        datos={datos}
+        onDone={onDone}
+      />
+
       <Titular merchantId={merchantId} titular={titular} onDone={onDone} />
 
       <Seccion
@@ -276,6 +297,163 @@ function Titular({
             {mutation.isPending ? 'Guardando…' : 'Guardar el titular'}
           </Button>
         </div>
+      </Card>
+    </Seccion>
+  )
+}
+
+/**
+ * Centro médico al que pertenece el especialista: muestra el vínculo actual y
+ * permite a un `super_admin` asignar, cambiar o desvincular el centro
+ * (`admin_set_merchant_medical_center`).
+ */
+function CentroMedicoDeLaClinica({
+  merchantId,
+  datos,
+  onDone,
+}: {
+  merchantId: string
+  datos: DatosDeLaClinica
+  onDone: () => void
+}) {
+  const avisar = useToast()
+  const queryClient = useQueryClient()
+  const isSuperAdmin = useIsSuperAdmin()
+  const [seleccionado, setSeleccionado] = useState<string>(datos.medicalCenterId ?? '')
+  const [confirmando, setConfirmando] = useState(false)
+
+  const centrosQuery = useQuery(consultaCentrosMedicos())
+  const opciones = useMemo(() => {
+    const activos = (centrosQuery.data ?? []).filter((c) => c.status === 'active')
+    const lista = activos.map((c) => ({
+      value: c.id,
+      label: c.city ? `${c.name} · ${c.city}` : c.name,
+    }))
+    // Si actualmente pertenece a un centro pausado, conservarlo visible en el selector.
+    if (datos.medicalCenterId && datos.medicalCenterName && !lista.some((o) => o.value === datos.medicalCenterId)) {
+      lista.unshift({ value: datos.medicalCenterId, label: `${datos.medicalCenterName} (no activo)` })
+    }
+    return lista
+  }, [centrosQuery.data, datos.medicalCenterId, datos.medicalCenterName])
+
+  const nuevoId = seleccionado || null
+  const cambio = nuevoId !== datos.medicalCenterId
+  const nombreDestino =
+    opciones.find((o) => o.value === seleccionado)?.label ?? datos.medicalCenterName ?? 'el centro seleccionado'
+
+  const mutation = useMutation({
+    mutationFn: () => asignarCentroAMedico({ merchantId, medicalCenterId: nuevoId }),
+    onSuccess: (res) => {
+      setConfirmando(false)
+      void queryClient.invalidateQueries({ queryKey: claveCuentaDePago(merchantId) })
+      void queryClient.invalidateQueries({ queryKey: CLAVE_CENTROS })
+      if (datos.medicalCenterId) {
+        void queryClient.invalidateQueries({ queryKey: claveDetalleCentro(datos.medicalCenterId) })
+      }
+      if (res.medicalCenterId) {
+        void queryClient.invalidateQueries({ queryKey: claveDetalleCentro(res.medicalCenterId) })
+      }
+      if (res.medicalCenterName) {
+        avisar(`Especialista vinculado a ${res.medicalCenterName}`)
+      } else if (!res.hasOwnPayoutAccount) {
+        avisar('Especialista desvinculado del centro. Recuerda cargar su cuenta de pago propia.')
+      } else {
+        avisar('Especialista desvinculado del centro médico')
+      }
+      onDone()
+    },
+  })
+
+  const bloqueo = !isSuperAdmin ? SOLO_SUPER_ADMIN : !cambio ? 'No has cambiado el centro médico.' : undefined
+
+  return (
+    <Seccion
+      titulo="Centro médico"
+      info="Si un especialista pertenece a un centro médico aliado, su teléfono de contacto en el directorio y su cuenta de pago se heredan automáticamente del centro."
+    >
+      <Card className="flex flex-col gap-4">
+        {datos.medicalCenterId && datos.medicalCenterName ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Building2 size={18} aria-hidden className="shrink-0 text-primary" />
+              <div>
+                <p className="type-panel-body font-medium text-on-surface">
+                  Pertenece a{' '}
+                  <Link
+                    to="/admin/centros/$id"
+                    params={{ id: datos.medicalCenterId }}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    {datos.medicalCenterName}
+                  </Link>
+                </p>
+                <p className="type-panel-caption text-on-surface-variant">
+                  Directorio y pagos heredados del centro
+                  {datos.medicalCenterPhone ? ` · WhatsApp del directorio: ${formatPhone(datos.medicalCenterPhone)}` : ''}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="type-panel-body text-on-surface-variant">
+            Médico independiente: usa su propia cuenta de pago y su propio contacto en el directorio.
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <Select
+            id={`centro-medico-${merchantId}`}
+            label="Centro médico asignado"
+            value={seleccionado}
+            placeholder="Ninguno (médico independiente)"
+            options={opciones}
+            onChange={setSeleccionado}
+          />
+          <Button
+            size="md"
+            variant="tonal"
+            disabled={!!bloqueo || mutation.isPending}
+            motivoApagado={mutation.isPending ? undefined : bloqueo}
+            onClick={() => setConfirmando(true)}
+          >
+            {nuevoId ? (datos.medicalCenterId ? 'Cambiar centro' : 'Asignar centro') : 'Desvincular'}
+          </Button>
+        </div>
+
+        <Callout tone="info" titulo="Qué cambia al asignar un centro médico">
+          Al asignar un centro médico, el contacto en el directorio público y las transferencias de sus consultas pasan
+          a heredarse del centro (las transferencias se consolidan en la cuenta del centro).
+        </Callout>
+
+        {mutation.isError && !confirmando && (
+          <ErrorBox title="No se pudo actualizar el centro médico" detail={describeError(mutation.error)} />
+        )}
+
+        {confirmando && (
+          <ConfirmDialog
+            title={
+              nuevoId
+                ? datos.medicalCenterId
+                  ? 'Cambiar de centro médico'
+                  : 'Asignar a un centro médico'
+                : 'Desvincular del centro médico'
+            }
+            summary={
+              nuevoId
+                ? `Este especialista quedará vinculado a ${nombreDestino}. Su teléfono en el directorio y las transferencias de sus consultas se heredarán de ese centro médico.`
+                : `Este especialista dejará de pertenecer a ${datos.medicalCenterName ?? 'su centro médico'} y volverá a operar como independiente. Si no tiene cuenta bancaria propia cargada, tendrás que ponerla en la pestaña Cuenta de pago.`
+            }
+            confirmLabel={nuevoId ? 'Confirmar vínculo' : 'Desvincular'}
+            danger={!nuevoId}
+            busy={mutation.isPending}
+            error={mutation.isError ? describeError(mutation.error) : undefined}
+            onConfirm={() => mutation.mutate()}
+            onClose={() => {
+              setConfirmando(false)
+              mutation.reset()
+            }}
+          />
+        )}
       </Card>
     </Seccion>
   )

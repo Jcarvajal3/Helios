@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Save, Store } from 'lucide-react'
+import { Building2, Save, Store } from 'lucide-react'
 
 import { useToast } from '@/components/Toast'
 import { EstadoDelInteresado } from '@/components/admin/directorio-de-medicos/columnasDeInteresados'
@@ -72,7 +72,14 @@ export function FichaDelDirectorio({
   const avisar = useToast()
   const [borrador, setBorrador] = useState<BorradorDeTarjeta>(() => borradorDe(m.tarjeta))
 
-  const vistaPrevia = useMemo(() => comoTarjetaPublica(m.id, datosDelBorrador(borrador, m.ficha)), [borrador, m])
+  const vistaPrevia = useMemo(
+    () =>
+      comoTarjetaPublica(m.id, datosDelBorrador(borrador, m.ficha), {
+        id: m.centroMedicoId,
+        nombre: m.centroMedico,
+      }),
+    [borrador, m],
+  )
   const cambios = cambiosDelBorrador(borrador, m.tarjeta)
   const motivo = motivoParaNoGuardar(borrador)
 
@@ -125,6 +132,27 @@ export function FichaDelDirectorio({
             <Store size={13} aria-hidden /> Abrir la ficha de {m.clinica}
           </Link>
         </div>
+
+        {m.centroMedico && (
+          <Callout
+            tone="info"
+            titulo={`Pertenece a ${m.centroMedico}`}
+            accion={
+              m.centroMedicoId ? (
+                <Link
+                  to="/admin/centros/$id"
+                  params={{ id: m.centroMedicoId }}
+                  className="inline-flex items-center gap-1 whitespace-nowrap type-panel-caption font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  <Building2 size={13} aria-hidden /> Abrir ficha del centro
+                </Link>
+              ) : undefined
+            }
+          >
+            El WhatsApp y la dirección base del directorio se heredan del centro médico. Si dejas esos campos vacíos
+            aquí, volverán automáticamente a los del centro.
+          </Callout>
+        )}
 
         {m.bloqueo && (
           <Callout tone="warning" titulo={`No sale en el directorio: ${ROTULO_BLOQUEO[m.bloqueo].toLowerCase()}`}>

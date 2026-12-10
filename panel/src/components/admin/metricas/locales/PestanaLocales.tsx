@@ -25,7 +25,7 @@ import { FichaDelLocal } from './ficha/FichaDelLocal'
  * respuesta. Las noches y la cartera de un local se leen aparte, cada una en
  * su bloque.
  */
-export function PestanaLocales({ semana, local }: PropsPestana<BusquedaLocales>) {
+export function PestanaLocales({ semana, local, busqueda, cambiarBusqueda }: PropsPestana<BusquedaLocales>) {
   const q = useQuery(consultaDeLocales(semana, local))
   const parametros = useParametros()
 
@@ -61,7 +61,12 @@ export function PestanaLocales({ semana, local }: PropsPestana<BusquedaLocales>)
         />
       )}
       {local === null ? (
-        <LocalesEnLaSemana d={q.data} parametros={parametros.data} />
+        <LocalesEnLaSemana
+          d={q.data}
+          parametros={parametros.data}
+          centro={busqueda.centro}
+          onCentro={(centro) => cambiarBusqueda({ centro: centro || undefined }, { reemplazar: true })}
+        />
       ) : (
         <FichaDelLocal d={q.data} local={local} parametros={parametros.data} />
       )}

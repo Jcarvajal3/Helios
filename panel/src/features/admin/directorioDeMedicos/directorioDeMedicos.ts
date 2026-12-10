@@ -84,6 +84,8 @@ export type InteresadosDelMedico = {
 export type MedicoEnElDirectorio = {
   id: string
   clinica: string
+  centroMedicoId: string | null
+  centroMedico: string | null
   estado: 'active' | 'paused' | 'terminated'
   esPrueba: boolean
   visible: boolean
@@ -199,6 +201,8 @@ export function leerTablero(raw: unknown): TableroDelDirectorio {
       return {
         id: texto(m.merchant_id),
         clinica: texto(m.clinic_name),
+        centroMedicoId: textoONulo(m.medical_center_id),
+        centroMedico: textoONulo(m.medical_center_name),
         estado: unoDe(ESTADOS, m.status) ?? 'active',
         esPrueba: booleano(m.is_test),
         visible: booleano(m.is_visible),
@@ -229,7 +233,11 @@ export function leerTablero(raw: unknown): TableroDelDirectorio {
  * La tarjeta tal cual la verá el paciente (sin WhatsApp no tiene botón). Sin
  * código: la vista previa enlaza directo al médico, no pasa por Helios.
  */
-export function comoTarjetaPublica(id: string, d: DatosDeTarjeta): MedicoDelDirectorio {
+export function comoTarjetaPublica(
+  id: string,
+  d: DatosDeTarjeta,
+  centro?: { id: string | null; nombre: string | null },
+): MedicoDelDirectorio {
   return {
     id,
     nombre: d.nombre.trim() || 'Sin nombre',
@@ -248,6 +256,8 @@ export function comoTarjetaPublica(id: string, d: DatosDeTarjeta): MedicoDelDire
     // La vista previa no lleva enlace a la ficha: no se sale del superadmin.
     slug: null,
     actualizado: null,
+    centroMedicoId: centro?.id ?? null,
+    centroMedico: centro?.nombre ?? null,
   }
 }
 
@@ -282,6 +292,7 @@ export function filtrarMedicos(
       [
         m.tarjeta.nombre,
         m.clinica,
+        m.centroMedico,
         m.tarjeta.especialidad,
         ...[m.tarjeta.clave, ...m.tarjeta.otrasClaves].map(nombreDeEspecialidad),
         ...m.tarjeta.otrosNombres,

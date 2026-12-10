@@ -1,6 +1,6 @@
+import { comoId } from '@/lib/busqueda'
+
 // ═══════════════════════════════════════════════════════════════════════════
-// ESQUELETO de MARCO. Dueño: LOCALES (ola 1), que lo rellena.
-//
 // Las claves propias de la pestaña Locales en la URL de `/admin/metricas`.
 // Nunca `vista`, `semana` ni `local`: son del marco. El marco solo llama a
 // `validarLocales` cuando Locales es la pestaña activa, así que otra pestaña
@@ -10,8 +10,13 @@
 // si no viniera» y la pestaña usa su valor por defecto.
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type BusquedaLocales = Record<never, never>
+export type BusquedaLocales = {
+  /** Filtra la vista por un centro médico (UUID) o solo médicos independientes (`'independientes'`). */
+  centro?: string
+}
 
-export function validarLocales(_raw: Record<string, unknown>): BusquedaLocales {
-  return {}
+export function validarLocales(raw: Record<string, unknown>): BusquedaLocales {
+  if (raw.centro === 'independientes') return { centro: 'independientes' }
+  const id = comoId(raw.centro)
+  return id ? { centro: id } : {}
 }

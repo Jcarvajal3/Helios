@@ -146,7 +146,9 @@ export function LoQueSeDebeHoy({
       ) : (
         <DataTable
           rows={rows}
-          rowKey={(m) => m.merchantId}
+          rowKey={(m) =>
+            m.entityType === 'center' ? `center:${m.medicalCenterId ?? ''}` : `merchant:${m.merchantId ?? ''}`
+          }
           columns={COLUMNAS}
           noun={['clínica', 'clínicas']}
           summary={resumen}
@@ -160,9 +162,19 @@ export function LoQueSeDebeHoy({
             </>
           }
           rowTone={(m) => (m.overdueUsd > 0.005 && !m.isTest ? 'error' : undefined)}
-          onRowClick={(m) =>
-            void navigate({ to: '/admin/pagos-clinicas/$id', params: { id: m.merchantId }, search: {} })
-          }
+          onRowClick={(m) => {
+            if (m.entityType === 'center' && m.medicalCenterId) {
+              void navigate({
+                to: '/admin/pagos-clinicas/centro/$id',
+                params: { id: m.medicalCenterId },
+                search: {},
+              })
+              return
+            }
+            if (m.merchantId) {
+              void navigate({ to: '/admin/pagos-clinicas/$id', params: { id: m.merchantId }, search: {} })
+            }
+          }}
         />
       )}
     </>
@@ -215,28 +227,50 @@ function Partido({ consultasUsd, comisionesUsd }: { consultasUsd: number; comisi
 const COLUMNAS: Array<Column<MerchantPayable>> = [
   {
     // El médico es el dato principal; la clínica, debajo (2026-10-22).
+    // Los centros médicos consolidan en una sola fila a sus especialistas.
     key: 'local',
-    header: 'Médico',
+    header: 'Médico / Centro',
     identity: true,
     sort: medicoDe,
-    cell: (m) => (
-      <span className="block">
-        <span className="flex items-center gap-2">
-          <Link
-            to="/admin/clinicas/$id"
-            params={{ id: m.merchantId }}
-            className={ENLACE_EN_CELDA}
-          >
-            {medicoDe(m)}
-          </Link>
-          {m.isTest && <Badge tone="neutral">Prueba</Badge>}
+    cell: (m) => {
+      const esCentro = m.entityType === 'center' && m.medicalCenterId !== null && m.medicalCenterId !== undefined
+      const nEsp = m.doctorsCount ?? 1
+      return (
+        <span className="block">
+          <span className="flex flex-wrap items-center gap-2">
+            {esCentro && m.medicalCenterId ? (
+              <Link
+                to="/admin/centros/$id"
+                params={{ id: m.medicalCenterId }}
+                className={ENLACE_EN_CELDA}
+              >
+                {m.merchantName}
+              </Link>
+            ) : m.merchantId ? (
+              <Link
+                to="/admin/clinicas/$id"
+                params={{ id: m.merchantId }}
+                className={ENLACE_EN_CELDA}
+              >
+                {medicoDe(m)}
+              </Link>
+            ) : (
+              <span className="font-medium text-on-surface">{medicoDe(m)}</span>
+            )}
+            {esCentro && (
+              <Badge tone="brand">
+                Centro · {nEsp} {nEsp === 1 ? 'especialista' : 'especialistas'}
+              </Badge>
+            )}
+            {m.isTest && <Badge tone="neutral">Prueba</Badge>}
+          </span>
+          <span className="type-panel-caption text-on-surface-variant">
+            {!esCentro && medicoDe(m) !== m.merchantName ? `${m.merchantName} · ` : ''}
+            {m.taxId ?? 'Sin RIF'}
+          </span>
         </span>
-        <span className="type-panel-caption text-on-surface-variant">
-          {medicoDe(m) !== m.merchantName ? `${m.merchantName} · ` : ''}
-          {m.taxId ?? 'Sin RIF'}
-        </span>
-      </span>
-    ),
+      )
+    },
   },
   {
     key: 'clinica',

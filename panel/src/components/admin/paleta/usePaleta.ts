@@ -90,6 +90,7 @@ export function usePaleta({
         esSuperAdmin,
         recientes,
         personas: fuentes.personas,
+        centros: fuentes.centros,
         locales: fuentes.locales,
         consumos: fuentes.consumos,
         pagos: fuentes.pagos,
@@ -100,6 +101,7 @@ export function usePaleta({
       esSuperAdmin,
       recientes,
       fuentes.personas,
+      fuentes.centros,
       fuentes.locales,
       fuentes.consumos,
       fuentes.pagos,
@@ -133,6 +135,7 @@ export function usePaleta({
 
   const reintentos: Partial<Record<IdGrupo, () => void>> = {
     personas: fuentes.personas.reintentar,
+    centros: fuentes.centros.reintentar,
     locales: fuentes.locales.reintentar,
     consumos: fuentes.consumos.reintentar,
     pagos: fuentes.pagos.reintentar,

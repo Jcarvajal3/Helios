@@ -73,6 +73,7 @@ export const PRINCIPALES: ReadonlyArray<SeccionLite> = [
     icono: Users,
     pestanas: [
       { rotulo: 'Médicos y centros', to: '/admin/clinicas' },
+      { rotulo: 'Centros médicos', to: '/admin/centros' },
       { rotulo: 'Clics por médico (Ads)', to: '/admin/directorio' },
       // La vista de Pro, con el vestido de Lite (`ClicsLite` la pinta con `?vista=ab`).
       { rotulo: 'Prueba A/B', to: '/admin/directorio', vista: 'ab' },

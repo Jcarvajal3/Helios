@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Check, Copy, FileDown } from 'lucide-react'
+import { Building2, Check, Copy, FileDown } from 'lucide-react'
 
 import { CabeceraDeFicha } from '@/components/admin/ficha'
 import type { HuecoDeMenu } from '@/components/admin/ficha'
@@ -47,6 +47,17 @@ export function Cabecera({
             {estado.label}
           </Badge>
           {merchant.isTest && <Badge>Clínica de prueba</Badge>}
+          {merchant.medicalCenterId && merchant.medicalCenterName && (
+            <Link
+              to="/admin/centros/$id"
+              params={{ id: merchant.medicalCenterId }}
+              title={`Abrir la ficha de ${merchant.medicalCenterName}`}
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 type-panel-caption font-medium text-primary transition-colors hover:bg-primary/18"
+            >
+              <Building2 size={12} aria-hidden className="shrink-0" />
+              {merchant.medicalCenterName}
+            </Link>
+          )}
         </>
       }
       datos={[

@@ -78,6 +78,9 @@ export function columnasDeLocales({
         ) : (
           <div>
             <p className="font-semibold text-on-surface">{l.nombre}</p>
+            {l.medicalCenterName && (
+              <p className="mt-0.5 type-panel-caption text-on-surface-variant">{l.medicalCenterName}</p>
+            )}
             {/* Solo se marca lo que no es normal: casi todos están activos. */}
             {l.estado !== null && l.estado !== 'active' && (
               <Badge tone={ESTADOS_LOCAL[l.estado].tone} icono>
@@ -367,6 +370,15 @@ export function columnasDeLocales({
             {tenue(l, <span className="w-10 text-right">{formatPorcentaje(l.partePct, 0)}</span>)}
           </span>
         ),
+    },
+
+    {
+      key: 'centro',
+      header: 'Centro médico',
+      hidden: true,
+      sort: orden((l) => l.medicalCenterName),
+      csv: (l) => (l.esTotal ? null : (l.medicalCenterName ?? 'Independiente')),
+      cell: (l) => (l.esTotal ? '—' : (l.medicalCenterName ?? 'Independiente')),
     },
 
     { key: 'ciudad', header: 'Ciudad', hidden: true, csv: (l) => l.ciudad, cell: (l) => l.ciudad ?? '—' },

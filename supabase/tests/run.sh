@@ -118,6 +118,8 @@ SUITES=(
   compras_amazon_smoke
   lab_smoke
   direccion_paciente_smoke
+  # Requiere POR_LANZAR=1 hasta aplicar las migraciones de centros médicos.
+  centros_medicos_smoke
 )
 if [ "$#" -gt 0 ]; then SUITES=("$@"); fi
 

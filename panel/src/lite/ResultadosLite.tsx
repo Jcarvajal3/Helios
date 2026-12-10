@@ -328,9 +328,15 @@ function FilaDeCaja({ medico: m }: { medico: MerchantPayable }) {
         </span>
       </td>
       <td style={{ textAlign: 'right' }}>
-        <Link to="/admin/pagos-clinicas/$id" params={{ id: m.merchantId }} className="lt-boton-texto">
-          Revisar →
-        </Link>
+        {m.entityType === 'center' && m.medicalCenterId ? (
+          <Link to="/admin/pagos-clinicas/centro/$id" params={{ id: m.medicalCenterId }} className="lt-boton-texto">
+            Revisar →
+          </Link>
+        ) : (
+          <Link to="/admin/pagos-clinicas/$id" params={{ id: m.merchantId ?? '' }} className="lt-boton-texto">
+            Revisar →
+          </Link>
+        )}
       </td>
     </tr>
   )

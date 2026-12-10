@@ -48,6 +48,7 @@ function igual(nombre: string, obtenido: unknown, esperado: unknown) {
 // ── El alta ────────────────────────────────────────────────────────────────
 
 const alta: AltaDeClinica = {
+  medicalCenterId: null,
   ownerName: 'Ana Pérez',
   doctorTitle: 'Dra.',
   ownerDocument: 'V12345678',
@@ -190,6 +191,34 @@ igual(
 igual('lo que se manda va limpio', datosDeAlta({ ...alta, email: ' Demo@Consultorio.com ' }).email, 'demo@consultorio.com')
 igual('el RIF vacío no se manda', datosDeAlta({ ...alta, taxId: 'J' }).tax_id, '')
 igual('la portada no manda Pago Móvil', 'pago_movil_phone' in datosDeAlta(altaSoloPagoMovil, 'portada'), false)
+
+// Afiliación de especialista dentro de un centro médico: no pide cuenta ni contacto, pero SÍ teléfono personal.
+const altaEnCentro: AltaDeClinica = {
+  ...alta,
+  medicalCenterId: '11111111-1111-4111-8111-111111111111',
+  clinicName: '',
+  address: '',
+  contactPhone: '',
+  accountHolder: '',
+  holderDocument: '',
+  bank: '',
+  accountNumber: '',
+  pagoMovilBank: '',
+  pagoMovilPhone: '',
+}
+igual('en un centro médico pasa sin datos de pago ni consultorio/dirección', motivoDeAlta(altaEnCentro), null)
+igual('en un centro médico sigue exigiendo el teléfono personal del médico', motivoDeAlta({ ...altaEnCentro, phone: '' }) !== null, true)
+igual('en un centro médico valida si se escribe un consultorio demasiado corto', motivoDeAlta({ ...altaEnCentro, clinicName: 'A' }) !== null, true)
+{
+  const enviado = datosDeAlta(altaEnCentro)
+  igual('en un centro médico manda medical_center_id y omite cuenta y contact_phone', [
+    enviado.medical_center_id,
+    'account_number' in enviado,
+    'account_holder' in enviado,
+    'pago_movil_phone' in enviado,
+    'contact_phone' in enviado,
+  ], ['11111111-1111-4111-8111-111111111111', false, false, false, false])
+}
 
 // El precio de la consulta: opcional, y con él nace la ficha del directorio.
 igual('el precio es opcional', motivoDeAlta({ ...alta, consultationPrice: '  ' }), null)
@@ -347,6 +376,23 @@ igual(
   cuenta ? textoParaCopiar(cuenta).split('\n')[0] : null,
   'Titular: Consultorio Demo C.A.',
 )
+igual('sin from_center se lee como cuenta propia', [cuenta?.fromCenter, cuenta?.medicalCenterId, cuenta?.medicalCenterName], [false, null, null])
+{
+  const heredada = leerCuentaDePago({
+    bank: 'Banesco',
+    account_holder: 'Centro Médico Ávila C.A.',
+    holder_document: 'J123456789',
+    account_number: '01340000000000000001',
+    from_center: true,
+    medical_center_id: 'c-1',
+    medical_center_name: 'Centro Médico Ávila',
+  })
+  igual('lee cuenta heredada del centro médico', [heredada?.fromCenter, heredada?.medicalCenterId, heredada?.medicalCenterName], [
+    true,
+    'c-1',
+    'Centro Médico Ávila',
+  ])
+}
 
 // ── Consultas y comisiones ─────────────────────────────────────────────────
 

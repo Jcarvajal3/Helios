@@ -14,6 +14,7 @@ import { CATALOGO, PANTALLAS } from '@/features/admin/catalogo'
 import type { Destino, Entrada } from '@/features/admin/catalogo'
 import { estadoDe } from '@/features/admin/estados'
 import type { MerchantRow } from '@/features/admin/api'
+import type { CentroMedicoRow } from '@/features/admin/centros/centros'
 import type { ChargeRow } from '@/features/admin/ops'
 import type { UserRow } from '@/features/admin/users'
 import { enElGrupo } from './consulta'
@@ -141,6 +142,30 @@ export function opcionDePersona(p: PersonaDePaleta): Opcion {
     insignias: [{ texto: estado.label, tono: estado.tone }, ...(p.isTest ? [PRUEBA] : [])],
     // En Recientes, sin la deuda: cambia cada día y se leería como de hoy.
     efecto: abrirFicha('persona', p.userId, titulo, identidad),
+  }
+}
+
+export type CentroDePaleta = Pick<
+  CentroMedicoRow,
+  'id' | 'name' | 'taxId' | 'city' | 'status' | 'isTest' | 'doctorsCount'
+>
+
+/** Un centro médico. Activo es lo normal y no lleva insignia; los demás estados, sí. */
+export function opcionDeCentro(c: CentroDePaleta): Opcion {
+  const especialistas =
+    c.doctorsCount > 0 ? `${c.doctorsCount} ${c.doctorsCount === 1 ? 'especialista' : 'especialistas'}` : null
+  const detalle = unir([c.taxId, c.city, especialistas])
+  const estado = estadoDe('local', c.status)
+  return {
+    clave: `centros:${c.id}`,
+    clase: 'centro',
+    titulo: c.name,
+    detalle,
+    insignias: [
+      ...(c.status === 'active' ? [] : [{ texto: estado.label, tono: estado.tone }]),
+      ...(c.isTest ? [PRUEBA] : []),
+    ],
+    efecto: abrirFicha('centro', c.id, c.name, unir([c.taxId, c.city])),
   }
 }
 

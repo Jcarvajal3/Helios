@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { CircleAlert } from 'lucide-react'
+import { Building2, CircleAlert } from 'lucide-react'
 
 import type { Column } from '@/components/DataTable'
 import { LogoLocal } from '@/components/admin/directorio/LogoLocal'
@@ -62,6 +62,15 @@ export function columnasLocales(porPagar: PorPagar): Array<Column<MerchantRow>> 
             <LogoLocal name={m.name} logoUrl={m.logoUrl} />
             <div className="min-w-0">
               <p className="font-medium text-on-surface">{m.name}</p>
+              {m.medicalCenterName && (
+                <p
+                  className="mt-0.5 flex items-center gap-1 truncate type-panel-caption font-medium text-primary"
+                  title={`Centro médico: ${m.medicalCenterName}`}
+                >
+                  <Building2 size={12} aria-hidden className="shrink-0" />
+                  <span className="truncate">{m.medicalCenterName}</span>
+                </p>
+              )}
               <p className="truncate type-panel-caption text-on-surface-variant" title={debajo}>
                 {debajo}
               </p>
@@ -69,6 +78,28 @@ export function columnasLocales(porPagar: PorPagar): Array<Column<MerchantRow>> 
           </div>
         )
       },
+    },
+
+    {
+      key: 'centro',
+      header: 'Centro médico',
+      hidden: true,
+      sort: (m) => m.medicalCenterName,
+      csv: (m) => m.medicalCenterName,
+      cell: (m) =>
+        m.medicalCenterId && m.medicalCenterName ? (
+          <Link
+            to="/admin/centros/$id"
+            params={{ id: m.medicalCenterId }}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-on-surface underline-offset-2 hover:underline"
+          >
+            <Building2 size={13} aria-hidden className="shrink-0 text-on-surface-variant" />
+            {m.medicalCenterName}
+          </Link>
+        ) : (
+          <span className="text-on-surface-variant">Independiente</span>
+        ),
     },
 
     {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useMutation } from '@tanstack/react-query'
-import { KeyRound } from 'lucide-react'
+import { Building2, KeyRound } from 'lucide-react'
 
 import { CabeceraDeFicha, MarcoDeFicha } from '@/components/admin/ficha'
 import { AccionesDeFicha } from '@/components/admin/ficha/CarrilDeFicha'
@@ -51,6 +52,17 @@ export function FichaDeSoloLectura({
                   {estado.label}
                 </Badge>
                 {merchant.isTest && <Badge>Clínica de prueba</Badge>}
+                {merchant.medicalCenterId && merchant.medicalCenterName && (
+                  <Link
+                    to="/admin/centros/$id"
+                    params={{ id: merchant.medicalCenterId }}
+                    title={`Abrir la ficha de ${merchant.medicalCenterName}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 type-panel-caption font-medium text-primary transition-colors hover:bg-primary/18"
+                  >
+                    <Building2 size={12} aria-hidden className="shrink-0" />
+                    {merchant.medicalCenterName}
+                  </Link>
+                )}
               </>
             }
             datos={[
@@ -64,7 +76,7 @@ export function FichaDeSoloLectura({
                 texto={fichaParaCompartir({
                   nombre: titular.doctorName ?? merchant.name,
                   especialidad: datos.specialty,
-                  telefono: datos.phone,
+                  telefono: datos.medicalCenterPhone ?? datos.contactPhone ?? datos.phone,
                   direccion: datos.address,
                   ciudad: merchant.city,
                 })}

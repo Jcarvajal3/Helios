@@ -4,6 +4,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 
 import { fetchMerchants } from '@/features/admin/api'
 import type { MerchantRow } from '@/features/admin/api'
+import { CLAVE_CENTROS, fetchMedicalCenters } from '@/features/admin/centros/api'
+import type { CentroMedicoRow } from '@/features/admin/centros/centros'
 import { fetchCharges } from '@/features/admin/ops'
 import type { ChargeRow } from '@/features/admin/ops'
 import { fetchUsers } from '@/features/admin/users'
@@ -20,6 +22,7 @@ export type FuenteViva<T> = Fuente<T> & { reintentar: () => void }
 
 export type FuentesDePaleta = {
   personas: FuenteViva<UserRow>
+  centros: FuenteViva<CentroMedicoRow>
   locales: FuenteViva<MerchantRow>
   consumos: FuenteViva<ChargeRow>
   pagos: FuenteViva<PagoEncontrado>
@@ -101,11 +104,18 @@ export function useFuentes(consulta: Consulta, esperando: boolean): FuentesDePal
     staleTime: 5 * 60_000,
   })
 
+  const centros = useQuery({
+    queryKey: CLAVE_CENTROS,
+    queryFn: ({ signal }) => fetchMedicalCenters(signal),
+    staleTime: 5 * 60_000,
+  })
+
   return {
     personas: useFuente(personas, esperando),
     consumos: useFuente(consumos, esperando),
     pagos: useFuente(pagos, esperando),
-    // Se filtra en el cliente con lo tecleado, sin retardo.
+    // Se filtran en el cliente con lo tecleado, sin retardo.
+    centros: useFuente(centros, false),
     locales: useFuente(locales, false),
   }
 }

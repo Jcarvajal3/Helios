@@ -1,4 +1,4 @@
-import { BookUser, ReceiptText, Store, Users } from 'lucide-react'
+import { BookUser, Building2, ReceiptText, Store, Users } from 'lucide-react'
 
 import type { Entrada } from './tipos'
 
@@ -32,6 +32,25 @@ export const directorio = [
     ],
     destino: { to: '/admin/pacientes' },
     icono: Users,
+  },
+  {
+    tipo: 'pantalla',
+    id: 'centros-medicos',
+    titulo: 'Centros médicos',
+    descripcion: 'Los centros médicos aliados que agrupan especialistas con una cuenta de pago y un contacto compartidos.',
+    espacio: 'directorio',
+    sinonimos: [
+      'centros médicos',
+      'centros medicos',
+      'centro médico',
+      'centro medico',
+      'policlínicas',
+      'policlinicas',
+      'grupos médicos',
+      'centros aliados',
+    ],
+    destino: { to: '/admin/centros' },
+    icono: Building2,
   },
   {
     tipo: 'pantalla',
@@ -185,6 +204,28 @@ export const directorio = [
     espacio: 'directorio',
     sinonimos: ['perdonar cargo', 'quitar cargo', 'multa', 'quitar multa'],
     destino: { to: '/admin/pacientes' },
+    soloSuperAdmin: true,
+  },
+
+  // ── Acciones sobre un centro médico ──────────────────────────────────────
+  {
+    tipo: 'accion',
+    id: 'crear-centro-medico',
+    titulo: 'Crear un centro médico',
+    descripcion: 'Dar de alta un centro médico con su cuenta de pago compartida y su administrador inicial.',
+    espacio: 'directorio',
+    sinonimos: ['nuevo centro médico', 'crear centro médico', 'alta de centro médico', 'nueva policlínica'],
+    destino: { to: '/admin/centros/alta' },
+    soloSuperAdmin: true,
+  },
+  {
+    tipo: 'accion',
+    id: 'asignar-medico-a-centro',
+    titulo: 'Asignar un médico a un centro médico',
+    descripcion: 'Vincular, cambiar o desvincular el centro médico de un especialista desde la pestaña Perfil de su ficha.',
+    espacio: 'directorio',
+    sinonimos: ['vincular médico a centro', 'desvincular centro médico', 'cambiar centro médico', 'especialista en centro'],
+    destino: { to: '/admin/clinicas' },
     soloSuperAdmin: true,
   },
 

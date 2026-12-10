@@ -1,7 +1,16 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 
-import { Badge, ErrorBox, SkeletonList, estadoDeConsulta, formatDay, formatUsd } from '@/components/ui'
+import {
+  Badge,
+  Callout,
+  ErrorBox,
+  SkeletonList,
+  claseDeBoton,
+  estadoDeConsulta,
+  formatDay,
+  formatUsd,
+} from '@/components/ui'
 import { EstadoBadge } from '@/components/admin/EstadoBadge'
 import { CabeceraDeFicha, MarcoDeFicha, ResumenDeFicha, VolverA } from '@/components/admin/ficha'
 import { LogoLocal } from '@/components/admin/directorio/LogoLocal'
@@ -39,7 +48,7 @@ export function PaginaPagosComercio({
   })
 
   const merchant = merchants.data?.find((m) => m.id === merchantId) ?? null
-  const payable = payables.data?.find((p) => p.merchantId === merchantId) ?? null
+  const payable = payables.data?.find((p) => p.entityType !== 'center' && p.merchantId === merchantId) ?? null
   // Un local sin fila en la previsión no debe nada: ahí el cero sí es un dato.
   const estado = estadoDeConsulta(payables)
   const reintentar = () => void payables.refetch()
@@ -141,6 +150,25 @@ export function PaginaPagosComercio({
             />
           }
         >
+          {merchant.medicalCenterId && (
+            <Callout
+              tone="info"
+              titulo={`Sus pagos se consolidan en ${merchant.medicalCenterName ?? 'su centro médico'}`}
+              accion={
+                <Link
+                  to="/admin/pagos-clinicas/centro/$id"
+                  params={{ id: merchant.medicalCenterId }}
+                  search={{}}
+                  className={`whitespace-nowrap ${claseDeBoton('tonal', 'sm')}`}
+                >
+                  Ver pagos del centro
+                </Link>
+              }
+            >
+              Este especialista pertenece a un centro médico: sus liquidaciones se transfieren junto con las del resto
+              del equipo a la cuenta compartida del centro.
+            </Callout>
+          )}
           <LiquidacionesDelLocal
             merchantId={merchantId}
             merchantName={merchant.name}

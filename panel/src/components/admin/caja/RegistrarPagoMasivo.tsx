@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListChecks } from 'lucide-react'
 
@@ -195,6 +196,8 @@ function Formulario({ lotes, onClose }: { lotes: LoteDePagoMasivo[]; onClose: ()
         'admin-bulk-payouts',
         'admin-bulk-payout-sheet',
         'merchant-payables',
+        'center-payables-detail',
+        'center-payout',
         'settlements',
         'merchant-payouts',
         'settlement-runs',
@@ -250,7 +253,10 @@ function Formulario({ lotes, onClose }: { lotes: LoteDePagoMasivo[]; onClose: ()
                 onChange={(marcada) => alternar(l.id, marcada)}
                 label={
                   <span className="type-panel-body">
-                    <span className="block text-on-surface">{l.merchantName}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-on-surface">
+                      <span>{l.merchantName}</span>
+                      {l.entityType === 'center' && <Badge tone="brand">Centro médico</Badge>}
+                    </span>
                     <span className="block type-panel-caption text-on-surface-variant">
                       Fila {l.fila} · {l.beneficiaryName} · {cuentaCorta(l.beneficiaryAccount)} · referencia{' '}
                       {l.reference}
@@ -278,11 +284,39 @@ function Formulario({ lotes, onClose }: { lotes: LoteDePagoMasivo[]; onClose: ()
               <span className="whitespace-nowrap tabular-nums type-panel-caption text-on-surface-variant">
                 {formatUsd(l.amountUsd)}
               </span>
-              {l.state === 'registrada' && (
-                <Badge tone="success">
-                  Registrada{l.payoutReference && l.payoutReference !== l.reference ? ` · ${l.payoutReference}` : ''}
-                </Badge>
-              )}
+              {l.state === 'registrada' &&
+                (l.entityType === 'center' && l.centerPayoutId ? (
+                  <Link
+                    to="/admin/pagos-clinicas/pago-centro/$id"
+                    params={{ id: l.centerPayoutId }}
+                    search={{}}
+                    onClick={onClose}
+                    className="inline-flex hover:opacity-85"
+                  >
+                    <Badge tone="success">
+                      Registrada
+                      {l.payoutReference && l.payoutReference !== l.reference ? ` · ${l.payoutReference}` : ''}
+                    </Badge>
+                  </Link>
+                ) : l.payoutId ? (
+                  <Link
+                    to="/admin/pagos-clinicas/pago/$id"
+                    params={{ id: l.payoutId }}
+                    search={{}}
+                    onClick={onClose}
+                    className="inline-flex hover:opacity-85"
+                  >
+                    <Badge tone="success">
+                      Registrada
+                      {l.payoutReference && l.payoutReference !== l.reference ? ` · ${l.payoutReference}` : ''}
+                    </Badge>
+                  </Link>
+                ) : (
+                  <Badge tone="success">
+                    Registrada
+                    {l.payoutReference && l.payoutReference !== l.reference ? ` · ${l.payoutReference}` : ''}
+                  </Badge>
+                ))}
               {l.state === 'cambio' && <Badge tone="warning">Se pagó por otro lado</Badge>}
             </div>
           </li>

@@ -421,15 +421,21 @@ function PorPagar() {
     .filter((m) => !m.isTest && m.totalPendingUsd > 0)
     .sort((a, b) => a.nextRunDate.localeCompare(b.nextRunDate))
     .map((m) => {
-      const nombre = m.doctorName ?? m.merchantName
+      const esCentro = m.entityType === 'center' && m.medicalCenterId != null
+      const base = m.doctorName ?? m.merchantName
+      const nombre = esCentro ? `${base} · Centro (${m.doctorsCount})` : base
       const dia = m.nextRunDate === m.todayDate ? 'Hoy' : fechaCorta(m.nextRunDate)
       return {
-        id: m.merchantId,
+        id: esCentro ? `center:${m.medicalCenterId}` : (m.merchantId ?? base),
         celdas: [nombre, formatUsd(m.nextRunUsd), formatUsd(m.totalPendingUsd), dia],
         textos: [nombre, formatUsd(m.nextRunUsd), formatUsd(m.totalPendingUsd), dia],
         estado: m.overdueUsd > 0 ? 'Atrasado' : m.nextRunUsd > 0 ? 'Por pagar' : 'Programado',
         tono: m.overdueUsd > 0 || m.nextRunUsd > 0 ? ('ambar' as const) : undefined,
-        abrir: <Abrir to="/admin/pagos-clinicas/$id" params={{ id: m.merchantId }} />,
+        abrir: esCentro ? (
+          <Abrir to="/admin/pagos-clinicas/centro/$id" params={{ id: m.medicalCenterId! }} />
+        ) : (
+          <Abrir to="/admin/pagos-clinicas/$id" params={{ id: m.merchantId! }} />
+        ),
       }
     })
   return (
@@ -452,14 +458,22 @@ function Transferencias() {
     queryKey: ['merchant-payouts', null, desde, hoy, null, 200],
     queryFn: () => fetchMerchantPayouts({ from: desde, to: hoy, limit: 200 }),
   })
-  const filas: Fila[] = (q.data ?? []).map((p) => ({
-    id: p.id,
-    celdas: [p.merchantName, formatUsd(p.amountUsd), p.reference ?? '—', fechaCorta(p.paidOn)],
-    textos: [p.merchantName, formatUsd(p.amountUsd), p.reference ?? '', fechaCorta(p.paidOn)],
-    estado: 'Registrada',
-    tono: 'verde' as const,
-    abrir: <Abrir to="/admin/pagos-clinicas/pago/$id" params={{ id: p.id }} />,
-  }))
+  const filas: Fila[] = (q.data ?? []).map((p) => {
+    const esCentro = p.entityType === 'center'
+    const destino = esCentro ? `${p.merchantName} · Centro (${p.doctorsCount})` : p.merchantName
+    return {
+      id: p.id,
+      celdas: [destino, formatUsd(p.amountUsd), p.reference ?? '—', fechaCorta(p.paidOn)],
+      textos: [destino, formatUsd(p.amountUsd), p.reference ?? '', fechaCorta(p.paidOn)],
+      estado: 'Registrada',
+      tono: 'verde' as const,
+      abrir: esCentro ? (
+        <Abrir to="/admin/pagos-clinicas/pago-centro/$id" params={{ id: p.id }} />
+      ) : (
+        <Abrir to="/admin/pagos-clinicas/pago/$id" params={{ id: p.id }} />
+      ),
+    }
+  })
   return (
     <EspacioDeTrabajo
       titulo="Histórico de transferencias"

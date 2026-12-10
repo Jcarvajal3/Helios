@@ -60,13 +60,21 @@ export function TransferenciasDelLocal({
           limit={LIMITE}
           summary={`${formatUsd(totalTransferido(payouts.data))} transferidos`}
           exportar={{ archivo: `transferencias-${merchantName}` }}
-          onRowClick={(p) =>
+          onRowClick={(p) => {
+            if (p.centerPayoutId) {
+              void navigate({
+                to: '/admin/pagos-clinicas/pago-centro/$id',
+                params: { id: p.centerPayoutId },
+                search: {},
+              })
+              return
+            }
             void navigate({
               to: '/admin/pagos-clinicas/pago/$id',
               params: { id: p.id },
               search: { origen: 'local' },
             })
-          }
+          }}
         />
       )}
     </Seccion>
