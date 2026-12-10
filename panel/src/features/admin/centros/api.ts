@@ -56,7 +56,7 @@ export function consultaDetalleCentro(centerId: string) {
   })
 }
 
-/** Da de alta un centro médico con su cuenta de pago compartida. Solo super admin. */
+/** Da de alta un centro médico con su cuenta de pago compartida. Super admin o capacitador. */
 export async function crearCentroMedico(alta: AltaDeCentro): Promise<string> {
   const r = await llamarRpc<{ ok: boolean; medical_center_id: string }>('admin_create_medical_center', {
     p: datosDeAltaCentro(alta),
@@ -64,7 +64,7 @@ export async function crearCentroMedico(alta: AltaDeCentro): Promise<string> {
   return String(r.medical_center_id)
 }
 
-/** Actualiza los datos del perfil de un centro médico. Solo super admin. */
+/** Actualiza los datos del perfil de un centro médico. Super admin o capacitador. */
 export async function actualizarCentroMedico(params: {
   centerId: string
   cambios: Record<string, string | null>
@@ -112,7 +112,7 @@ export async function guardarCuentaDePagoCentro(params: {
   )
 }
 
-/** Asigna, cambia o desvincula (`null`) el centro médico de un especialista. Solo super admin. */
+/** Asigna, cambia o desvincula (`null`) el centro médico de un especialista. Super admin o capacitador. */
 export async function asignarCentroAMedico(params: {
   merchantId: string
   medicalCenterId: string | null

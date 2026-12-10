@@ -26,7 +26,7 @@ import type { AdminInicialDeCentro, AltaDeCentro, ResultadoBienvenidaCentro } fr
 import { REDES_SOCIALES, digitosDeCuenta, formatoCuenta } from '@/features/admin/clinicas/clinicas'
 import type { RedSocial } from '@/features/admin/clinicas/clinicas'
 import { generatePassword } from '@/features/admin/password'
-import { SOLO_SUPER_ADMIN, useIsSuperAdmin } from '@/features/admin/role'
+import { SOLO_QUIEN_CREA_CENTROS, usePuedeAfiliar } from '@/features/admin/role'
 import { bancoDeCuenta } from '@/features/afiliacion/pasos'
 import { LETRAS_RIF, LETRAS_TITULAR } from '@/lib/documento'
 import { describeError } from '@/lib/supabase'
@@ -47,7 +47,7 @@ type DespuesDeCrearCentro = {
 export function PaginaDeAltaCentro() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const isSuperAdmin = useIsSuperAdmin()
+  const puedeCrear = usePuedeAfiliar()
 
   const [logoFolder] = useState(() => `centro-${crypto.randomUUID()}`)
   const [alta, setAlta] = useState<AltaDeCentro>(ALTA_CENTRO_VACIA)
@@ -175,8 +175,8 @@ export function PaginaDeAltaCentro() {
   const banco = bancoDeCuenta(alta.accountNumber)
   const digitos = digitosDeCuenta(alta.accountNumber).length
   const red = alta.socialNetwork === 'otra' ? null : REDES_SOCIALES.find((r) => r.value === alta.socialNetwork)?.label
-  const bloqueo = !isSuperAdmin
-    ? SOLO_SUPER_ADMIN
+  const bloqueo = !puedeCrear
+    ? SOLO_QUIEN_CREA_CENTROS
     : (motivoDeAltaCentro(alta) ?? motivoDeAdminInicial(admin) ?? undefined)
 
   return (
@@ -447,7 +447,7 @@ function ResumenDespuesDeCrear({ despues }: { despues: DespuesDeCrearCentro }) {
   if (u && 'error' in u) {
     lineas.push({
       ok: false,
-      texto: `No se creó el administrador inicial: ${u.error}. Créalo desde la pestaña Personal de su ficha.`,
+      texto: `No se creó el administrador inicial: ${u.error}. Puedes darle su acceso desde la ficha del centro.`,
     })
   }
 

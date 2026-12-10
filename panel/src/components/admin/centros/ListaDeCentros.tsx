@@ -30,7 +30,7 @@ import { consultaCentrosMedicos } from '@/features/admin/centros/api'
 import { filtrarCentros } from '@/features/admin/centros/centros'
 import type { CentroMedicoRow, EstadoCentro } from '@/features/admin/centros/centros'
 import { ESTADOS_LOCAL, VALORES_ESTADO_LOCAL, opcionesDeEstado } from '@/features/admin/estados'
-import { SOLO_SUPER_ADMIN, useEsCapacitador, useIsSuperAdmin } from '@/features/admin/role'
+import { SOLO_QUIEN_CREA_CENTROS, useEsCapacitador, usePuedeAfiliar } from '@/features/admin/role'
 import { csvDinero, csvInstante } from '@/lib/csv'
 
 export type CentrosSearch = {
@@ -54,7 +54,7 @@ export function ListaDeCentros({
   onCambiar: (patch: Partial<CentrosSearch>, replace?: boolean) => void
 }) {
   const navigate = useNavigate()
-  const isSuperAdmin = useIsSuperAdmin()
+  const puedeCrear = usePuedeAfiliar()
   const sinDinero = useEsCapacitador()
 
   const centros = useQuery(consultaCentrosMedicos())
@@ -132,12 +132,12 @@ export function ListaDeCentros({
         </Filtro>
 
         <div className="ml-auto">
-          {isSuperAdmin ? (
+          {puedeCrear ? (
             <Link to="/admin/centros/alta" className={claseDeBoton('filled', 'sm')}>
               <Plus size={14} aria-hidden /> Nuevo centro médico
             </Link>
           ) : (
-            <Button size="sm" disabled title={SOLO_SUPER_ADMIN}>
+            <Button size="sm" disabled title={SOLO_QUIEN_CREA_CENTROS}>
               <Plus size={14} aria-hidden /> Nuevo centro médico
             </Button>
           )}

@@ -14,26 +14,28 @@ import {
 import type { BorradorDePerfilCentro, CentroMedicoInfo } from '@/features/admin/centros/centros'
 import { REDES_SOCIALES } from '@/features/admin/clinicas/clinicas'
 import type { RedSocial } from '@/features/admin/clinicas/clinicas'
-import { SOLO_SUPER_ADMIN, useIsSuperAdmin } from '@/features/admin/role'
+import { SOLO_QUIEN_EDITA_EL_CENTRO, usePuedeEditarElPerfil } from '@/features/admin/role'
 import { LETRAS_RIF } from '@/lib/documento'
 import { describeError } from '@/lib/supabase'
 import type { EstadoDelCentro } from './EstadoCentro'
 
 /**
  * Edición del perfil del centro médico (`admin_update_medical_center`) más
- * acceso directo a pausar/reactivar y marca de prueba.
+ * acceso directo a pausar/reactivar y marca de prueba (cuando aplica).
  */
 export function PerfilCentro({
   center,
   estado,
+  sinDinero = false,
   onDone,
 }: {
   center: CentroMedicoInfo
   estado: EstadoDelCentro
+  sinDinero?: boolean
   onDone: () => void
 }) {
   const avisar = useToast()
-  const isSuperAdmin = useIsSuperAdmin()
+  const puedeEditar = usePuedeEditarElPerfil()
   const [b, setB] = useState<BorradorDePerfilCentro>(() => borradorDePerfilCentro(center))
 
   const campo = (k: keyof BorradorDePerfilCentro) => (v: string) => setB((prev) => ({ ...prev, [k]: v }))
@@ -53,8 +55,8 @@ export function PerfilCentro({
     },
   })
 
-  const bloqueo = !isSuperAdmin
-    ? SOLO_SUPER_ADMIN
+  const bloqueo = !puedeEditar
+    ? SOLO_QUIEN_EDITA_EL_CENTRO
     : !cambios
       ? 'No has cambiado nada.'
       : (errorValidacion ?? undefined)
@@ -161,43 +163,45 @@ export function PerfilCentro({
         </Card>
       </Seccion>
 
-      <Seccion
-        titulo="Estado y marca de prueba"
-        info="Pausar detiene nuevas órdenes y oculta a sus especialistas del directorio. Un centro de prueba no sale en el directorio ni suma en reportes."
-      >
-        <Card className="flex flex-wrap items-center gap-3">
-          {center.status !== 'active' ? (
+      {!sinDinero && (
+        <Seccion
+          titulo="Estado y marca de prueba"
+          info="Pausar detiene nuevas órdenes y oculta a sus especialistas del directorio. Un centro de prueba no sale en el directorio ni suma en reportes."
+        >
+          <Card className="flex flex-wrap items-center gap-3">
+            {center.status !== 'active' ? (
+              <Button
+                size="sm"
+                variant="tonal"
+                disabled={!!estado.sinPermiso}
+                motivoApagado={estado.sinPermiso}
+                onClick={() => estado.abrir('active')}
+              >
+                Reactivar centro médico
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="tonal"
+                disabled={!!estado.sinPermiso}
+                motivoApagado={estado.sinPermiso}
+                onClick={() => estado.abrir('paused')}
+              >
+                Pausar centro médico
+              </Button>
+            )}
             <Button
               size="sm"
               variant="tonal"
               disabled={!!estado.sinPermiso}
               motivoApagado={estado.sinPermiso}
-              onClick={() => estado.abrir('active')}
+              onClick={estado.marcarPrueba}
             >
-              Reactivar centro médico
+              {center.isTest ? 'Quitar marca de prueba' : 'Marcar como prueba'}
             </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="tonal"
-              disabled={!!estado.sinPermiso}
-              motivoApagado={estado.sinPermiso}
-              onClick={() => estado.abrir('paused')}
-            >
-              Pausar centro médico
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="tonal"
-            disabled={!!estado.sinPermiso}
-            motivoApagado={estado.sinPermiso}
-            onClick={estado.marcarPrueba}
-          >
-            {center.isTest ? 'Quitar marca de prueba' : 'Marcar como prueba'}
-          </Button>
-        </Card>
-      </Seccion>
+          </Card>
+        </Seccion>
+      )}
     </div>
   )
 }

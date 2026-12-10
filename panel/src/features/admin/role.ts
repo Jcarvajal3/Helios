@@ -45,16 +45,16 @@ export function useRolDelEquipo(): PlatformRole | null {
 }
 
 /**
- * Si quien mira es capacitador: entra a la Agenda y a Clínicas, ve el perfil
- * de cada médico sin su dinero y afilia (20261102130100).
+ * Si quien mira es capacitador: entra a la Agenda, a Centros médicos y a
+ * Médicos, ve perfiles sin dinero y afilia (20261102130100, 20261210195000).
  */
 export function useEsCapacitador(): boolean {
   return useRolDelEquipo() === 'capacitador'
 }
 
 /**
- * Si quien mira puede afiliar médicos: darlos de alta, aprobar o rechazar
- * solicitudes y darle al titular su primer acceso. El super admin y el
+ * Si quien mira puede afiliar médicos y centros médicos: darlos de alta,
+ * aprobar o rechazar solicitudes y dar su primer acceso. El super admin y el
  * capacitador (`helios_assert_puede_afiliar`).
  */
 export function usePuedeAfiliar(): boolean {
@@ -63,18 +63,25 @@ export function usePuedeAfiliar(): boolean {
 }
 
 /**
- * Si quien mira puede corregir el perfil de un médico: el titular, los datos
- * del consultorio y el logo. Los mismos que afilian (20261102230000).
+ * Si quien mira puede corregir el perfil de un médico o de un centro médico:
+ * el titular, los datos, el centro asignado y el logo. Los mismos que afilian
+ * (20261102230000, 20261210195000).
  */
 export function usePuedeEditarElPerfil(): boolean {
   return usePuedeAfiliar()
 }
 
-/** El globo de un botón de guardar el perfil apagado. */
+/** El globo de un botón de guardar el perfil del médico apagado. */
 export const SOLO_QUIEN_EDITA_EL_PERFIL = 'Solo un super admin o un capacitador puede editar el perfil del médico'
 
-/** El globo de un botón de afiliar apagado (alta, aprobar, rechazar). */
+/** El globo de un botón de guardar el perfil del centro médico apagado. */
+export const SOLO_QUIEN_EDITA_EL_CENTRO = 'Solo un super admin o un capacitador puede editar el perfil del centro médico'
+
+/** El globo de un botón de afiliar médicos apagado (alta, aprobar, rechazar). */
 export const SOLO_QUIEN_AFILIA = 'Solo un super admin o un capacitador puede afiliar médicos'
+
+/** El globo de un botón de crear centros médicos apagado. */
+export const SOLO_QUIEN_CREA_CENTROS = 'Solo un super admin o un capacitador puede crear centros médicos'
 
 /** El texto que explica un botón apagado por falta de permiso. Vive en el
  *  kit (`ui.tsx`) para que `Button motivoApagado` no dependa de la sesión. */

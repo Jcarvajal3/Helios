@@ -37,12 +37,7 @@ import {
   rifValido,
   tieneNumero,
 } from '@/lib/documento'
-import {
-  SOLO_QUIEN_EDITA_EL_PERFIL,
-  SOLO_SUPER_ADMIN,
-  useIsSuperAdmin,
-  usePuedeEditarElPerfil,
-} from '@/features/admin/role'
+import { SOLO_QUIEN_EDITA_EL_PERFIL, usePuedeEditarElPerfil } from '@/features/admin/role'
 import { describeError } from '@/lib/supabase'
 import { OtrasEspecialidades } from './OtrasEspecialidades'
 
@@ -304,8 +299,8 @@ function Titular({
 
 /**
  * Centro médico al que pertenece el especialista: muestra el vínculo actual y
- * permite a un `super_admin` asignar, cambiar o desvincular el centro
- * (`admin_set_merchant_medical_center`).
+ * permite a un `super_admin` o `capacitador` asignar, cambiar o desvincular el
+ * centro (`admin_set_merchant_medical_center`).
  */
 function CentroMedicoDeLaClinica({
   merchantId,
@@ -318,7 +313,7 @@ function CentroMedicoDeLaClinica({
 }) {
   const avisar = useToast()
   const queryClient = useQueryClient()
-  const isSuperAdmin = useIsSuperAdmin()
+  const puedeEditar = usePuedeEditarElPerfil()
   const [seleccionado, setSeleccionado] = useState<string>(datos.medicalCenterId ?? '')
   const [confirmando, setConfirmando] = useState(false)
 
@@ -364,7 +359,11 @@ function CentroMedicoDeLaClinica({
     },
   })
 
-  const bloqueo = !isSuperAdmin ? SOLO_SUPER_ADMIN : !cambio ? 'No has cambiado el centro médico.' : undefined
+  const bloqueo = !puedeEditar
+    ? SOLO_QUIEN_EDITA_EL_PERFIL
+    : !cambio
+      ? 'No has cambiado el centro médico.'
+      : undefined
 
   return (
     <Seccion

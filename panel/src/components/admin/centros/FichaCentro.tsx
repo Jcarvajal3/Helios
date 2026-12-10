@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Stethoscope } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, Plus, RefreshCw, Stethoscope } from 'lucide-react'
 
 import type { Column } from '@/components/DataTable'
 import { DataTable } from '@/components/DataTable'
+import { Credenciales } from '@/components/PersonalDelLocal'
 import { LogoLocal } from '@/components/admin/directorio/LogoLocal'
 import { SeccionSinLeer } from '@/components/admin/directorio/SeccionSinLeer'
 import {
@@ -21,7 +22,11 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   EmptyState,
+  ErrorBox,
+  Input,
+  Modal,
   Seccion,
   SkeletonList,
   Stat,
@@ -35,13 +40,26 @@ import {
 } from '@/components/ui'
 import {
   CLAVE_CENTROS,
+  agregarPersonalCentro,
   claveDetalleCentro,
   consultaDetalleCentro,
+  enviarBienvenidaCentro,
 } from '@/features/admin/centros/api'
-import type { DetalleDeCentroMedico, EspecialistaDelCentro } from '@/features/admin/centros/centros'
+import {
+  MINIMO_CONTRASENA_CENTRO,
+  ROL_CENTRO,
+} from '@/features/admin/centros/centros'
+import type {
+  DetalleDeCentroMedico,
+  EspecialistaDelCentro,
+  ResultadoBienvenidaCentro,
+} from '@/features/admin/centros/centros'
+import { pareceCorreo } from '@/features/admin/clinicas/clinicas'
 import { ESTADOS_LOCAL } from '@/features/admin/estados'
+import { generatePassword } from '@/features/admin/password'
 import { SOLO_QUIEN_AFILIA, useEsCapacitador, usePuedeAfiliar } from '@/features/admin/role'
 import { csvDinero } from '@/lib/csv'
+import { describeError } from '@/lib/supabase'
 import { CuentaDePagoCentro } from './CuentaDePagoCentro'
 import { useEstadoDelCentro } from './EstadoCentro'
 import { PerfilCentro } from './PerfilCentro'
@@ -107,7 +125,7 @@ export function PaginaCentro({
       {detalle.data && (
         <FichaCentro
           detalle={detalle.data}
-          tab={sinDinero && tab !== 'resumen' && tab !== 'especialistas' ? 'resumen' : tab}
+          tab={sinDinero && tab !== 'resumen' && tab !== 'especialistas' && tab !== 'perfil' ? 'resumen' : tab}
           onTab={onTab}
           sinDinero={sinDinero}
           onDone={refrescar}
@@ -132,6 +150,7 @@ function FichaCentro({
 }) {
   const { center } = detalle
   const puedeAfiliar = usePuedeAfiliar()
+  const [dandoAcceso, setDandoAcceso] = useState(false)
   const activeDoctorsCount = detalle.doctors.filter((d) => d.status === 'active').length
   const estadoVisual = ESTADOS_LOCAL[center.status]
 
@@ -144,7 +163,7 @@ function FichaCentro({
 
   const pestanasVisibles = useMemo(
     () =>
-      (sinDinero ? (['resumen', 'especialistas'] as const) : PESTANAS_CENTRO).map((value) => ({
+      (sinDinero ? (['resumen', 'especialistas', 'perfil'] as const) : PESTANAS_CENTRO).map((value) => ({
         value,
         label: value === 'especialistas' ? `Especialistas (${detalle.doctors.length})` : ROTULO[value],
       })),
@@ -225,7 +244,35 @@ function FichaCentro({
         carril={
           <>
             <ResumenDeFicha cifras={cifrasCarril} />
-            {!sinDinero && (
+            {sinDinero ? (
+              <AccionesDeFicha
+                titulo="Su acceso"
+                info="El usuario con el que el centro médico entra a su panel. Darle el primero es parte del alta; los demás cambios de su personal los hace su administrador o un super admin."
+              >
+                {detalle.staff.length === 0 ? (
+                  <div className="flex flex-col gap-3">
+                    <p className="type-panel-body text-on-surface-variant">
+                      Todavía no tiene usuario para entrar a su panel.
+                    </p>
+                    <Button size="sm" onClick={() => setDandoAcceso(true)}>
+                      <KeyRound size={14} aria-hidden /> Darle su acceso
+                    </Button>
+                  </div>
+                ) : (
+                  <ul className="flex w-full flex-col gap-2">
+                    {detalle.staff.map((s) => (
+                      <li key={s.userId} className="flex flex-col">
+                        <span className="type-panel-body text-on-surface">{s.name || s.email || 'Sin nombre'}</span>
+                        <span className="type-panel-caption text-on-surface-variant">
+                          {ROL_CENTRO[s.role].label}
+                          {s.email && s.email !== s.name ? ` · ${s.email}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </AccionesDeFicha>
+            ) : (
               <AccionesDeFicha
                 info="Pausar impide registrar órdenes nuevas y oculta a los especialistas del directorio. Terminar exige no tener especialistas activos ni saldo pendiente."
                 aviso={estado.sinPermiso ? 'Son del super admin: desde tu cuenta se consultan, pero no se aplican.' : undefined}
@@ -278,7 +325,7 @@ function FichaCentro({
           />
         )}
 
-        {tab === 'perfil' && !sinDinero && <PerfilCentro center={center} estado={estado} onDone={onDone} />}
+        {tab === 'perfil' && <PerfilCentro center={center} estado={estado} sinDinero={sinDinero} onDone={onDone} />}
 
         {tab === 'cuenta' && !sinDinero && (
           <CuentaDePagoCentro centerId={center.id} centerName={center.name} cuenta={detalle.payoutAccount} />
@@ -288,6 +335,18 @@ function FichaCentro({
       </MarcoDeFicha>
 
       {estado.dialogo}
+
+      {dandoAcceso && (
+        <DarAccesoAlCentro
+          centerId={center.id}
+          centerName={center.name}
+          defaultEmail={center.email ?? ''}
+          onClose={() => {
+            setDandoAcceso(false)
+            onDone()
+          }}
+        />
+      )}
     </>
   )
 }
@@ -531,5 +590,173 @@ function EspecialistasDelCentro({
         />
       )}
     </div>
+  )
+}
+
+/**
+ * Primer acceso al panel de un centro médico que todavía no tiene personal
+ * activo: lo usa el capacitador desde el carril de la ficha, en paralelo con
+ * `SoloLectura.tsx` para los médicos.
+ */
+function DarAccesoAlCentro({
+  centerId,
+  centerName,
+  defaultEmail,
+  onClose,
+}: {
+  centerId: string
+  centerName: string
+  defaultEmail: string
+  onClose: () => void
+}) {
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState(defaultEmail)
+  const [password, setPassword] = useState(() => generatePassword())
+  const [enviarBienvenida, setEnviarBienvenida] = useState(true)
+
+  const crear = useMutation({
+    mutationFn: async (): Promise<{
+      email: string
+      password: string
+      correo: ResultadoBienvenidaCentro | { status: 'error'; error: string } | null
+    }> => {
+      const correoLimpio = email.trim().toLowerCase()
+      const userId = await agregarPersonalCentro({
+        centerId,
+        email: correoLimpio,
+        password,
+        fullName,
+        role: 'gerente',
+        soloRegistra: false,
+      })
+
+      let correo: ResultadoBienvenidaCentro | { status: 'error'; error: string } | null = null
+      if (enviarBienvenida) {
+        try {
+          correo = await enviarBienvenidaCentro({ centerId, userId, password })
+        } catch (e) {
+          correo = { status: 'error', error: describeError(e) ?? 'No se pudo enviar' }
+        }
+      }
+
+      return { email: correoLimpio, password, correo }
+    },
+  })
+
+  if (crear.data) {
+    const c = crear.data.correo
+    return (
+      <Modal title={`Acceso creado para ${centerName}`} width="md" onClose={onClose}>
+        <div className="flex flex-col gap-4">
+          <p className="type-panel-body text-on-surface-variant">
+            {fullName.trim()} entra al panel del centro médico como administrador con estos datos:
+          </p>
+          <Credenciales email={crear.data.email} password={crear.data.password} />
+          {c && (
+            <p className={`type-panel-body ${c.status === 'enviado' ? 'text-on-surface-variant' : 'text-warning'}`}>
+              {c.status === 'enviado'
+                ? 'Le enviamos sus datos de acceso por correo, con copia a Helios.'
+                : c.status === 'sin_configurar'
+                  ? 'No se envió el correo: el envío de correos no está configurado. Pásale los datos por otro canal.'
+                  : `No se pudo enviar el correo${'reason' in c && c.reason ? ` (${c.reason})` : 'error' in c && c.error ? ` (${c.error})` : ''}. Pásale los datos por otro canal.`}
+            </p>
+          )}
+          <div>
+            <Button size="md" onClick={onClose}>
+              Listo
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
+
+  const motivo =
+    fullName.trim().length < 2
+      ? 'Escribe el nombre del administrador.'
+      : !pareceCorreo(email)
+        ? 'Escribe un correo válido para iniciar sesión.'
+        : password.length < MINIMO_CONTRASENA_CENTRO
+          ? `La contraseña necesita al menos ${MINIMO_CONTRASENA_CENTRO} caracteres.`
+          : undefined
+
+  return (
+    <Modal title={`Darle su acceso a ${centerName}`} width="md" onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <p className="type-panel-body text-on-surface-variant">
+          Crea el usuario administrador inicial para que el centro médico pueda entrar a su panel.
+        </p>
+        <div className="flex flex-col gap-3">
+          <Input
+            id={`dar-acceso-nombre-${centerId}`}
+            label="Nombre y apellido del administrador"
+            value={fullName}
+            onChange={setFullName}
+            placeholder="María González"
+            autoFocus
+          />
+          <Input
+            id={`dar-acceso-correo-${centerId}`}
+            label="Correo para iniciar sesión"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="administracion@centro.com"
+          />
+          <div>
+            <div className="flex items-end gap-2">
+              <Input
+                id={`dar-acceso-clave-${centerId}`}
+                label="Contraseña inicial"
+                value={password}
+                onChange={setPassword}
+                placeholder={`Al menos ${MINIMO_CONTRASENA_CENTRO} caracteres`}
+                autoComplete="off"
+                error={password.length < MINIMO_CONTRASENA_CENTRO}
+                className="flex-1"
+              />
+              <Button
+                size="md"
+                variant="tonal"
+                onClick={() => setPassword(generatePassword())}
+                title="Generar una contraseña nueva"
+              >
+                <RefreshCw size={16} />
+                Generar
+              </Button>
+            </div>
+            <p
+              className={`mt-1.5 type-panel-caption ${
+                password.length < MINIMO_CONTRASENA_CENTRO ? 'text-warning' : 'text-on-surface-variant'
+              }`}
+            >
+              {password.length < MINIMO_CONTRASENA_CENTRO
+                ? `Muy corta: necesita al menos ${MINIMO_CONTRASENA_CENTRO} caracteres.`
+                : 'Se mostrará una sola vez al terminar para que puedas copiarla.'}
+            </p>
+          </div>
+          <Checkbox
+            id={`dar-acceso-bienvenida-${centerId}`}
+            label="Enviarle por correo sus datos de acceso (con copia a Helios)"
+            checked={enviarBienvenida}
+            onChange={setEnviarBienvenida}
+          />
+        </div>
+        {crear.isError && <ErrorBox title="No se pudo darle su acceso" detail={describeError(crear.error)} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="md"
+            disabled={!!motivo || crear.isPending}
+            motivoApagado={crear.isPending ? undefined : motivo}
+            onClick={() => crear.mutate()}
+          >
+            {crear.isPending ? 'Creando acceso…' : 'Darle su acceso'}
+          </Button>
+          <Button size="md" variant="text" onClick={onClose}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    </Modal>
   )
 }

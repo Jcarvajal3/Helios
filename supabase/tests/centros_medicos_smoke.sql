@@ -6,7 +6,7 @@
 --
 -- Cubre de punta a punta las 4 migraciones de Centros Médicos:
 --   1. CRUD de centros médicos, RLS y permisos (`anon`, `operador`,
---      `capacitador` solo lectura sin dinero, `super_admin`).
+--      `capacitador` con alta/edición/primer acceso sin dinero, `super_admin`).
 --   2. Personal del centro (`gerente`, `cajero`, `cajero + solo_registra`),
 --      contraseñas, bienvenida sin HTTP, bajas protegidas y `helios_my_center_context`.
 --   3. Afiliación de médicos en centro sin cuenta bancaria propia, teléfono
@@ -57,6 +57,8 @@ declare
   -- Centros médicos
   v_center_a     uuid;
   v_center_b     uuid;
+  v_center_cap   uuid;
+  v_gerente_cap  uuid;
 
   -- Personal de centros
   v_gerente_a    uuid;
@@ -293,7 +295,8 @@ begin
   perform public.admin_set_medical_center_test(v_center_b, true);
   perform public.admin_set_medical_center_test(v_center_b, false);
 
-  -- 1e. capacitador: solo lectura y sin datos de dinero
+  -- 1e. capacitador: ve centros sin dinero, puede crear/editar/dar primer acceso,
+  --     pero no puede cambiar cuenta de pago, estado, marca de prueba ni gestionar personal existente
   perform set_config('request.jwt.claims',
     json_build_object('sub', v_cap::text, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
@@ -313,12 +316,97 @@ begin
     raise exception '1e. capacitador vio cuenta de pago o montos en admin_medical_center_detail: %', v_res;
   end if;
 
+  -- El capacitador crea un centro médico, edita su perfil (recibiendo detalle sin dinero)
+  -- y le da su primer acceso + bienvenida.
+  v_res := public.admin_create_medical_center(jsonb_build_object(
+    'name',            'Centro Capacitado Prueba',
+    'tax_id',          'J509990033',
+    'phone',           '0414 888 0033',
+    'email',           'centro.cap@prueba.helios.test',
+    'address',         'Av. Las Mercedes, Torre Capacitación',
+    'city',            'Caracas',
+    'account_holder',  'Centro Capacitado C.A.',
+    'holder_document', 'J509990033',
+    'bank',            'Banesco',
+    'account_number',  '01340000000000009033'
+  ));
+  v_center_cap := (v_res->>'medical_center_id')::uuid;
+  if v_center_cap is null then
+    raise exception '1e. capacitador no pudo crear centro médico: %', v_res;
+  end if;
+
+  v_res := public.admin_update_medical_center(v_center_cap, '{"city":"Barquisimeto"}'::jsonb);
+  if v_res->'center'->>'city' <> 'Barquisimeto'
+     or jsonb_typeof(v_res->'payout_account') <> 'null'
+     or jsonb_typeof(v_res->'pending_usd') <> 'null'
+     or jsonb_typeof(v_res->'stats') <> 'null' then
+    raise exception '1e. admin_update_medical_center por capacitador inesperado: %', v_res;
+  end if;
+
+  v_res := public.center_staff_add(v_center_cap, 'gerente.cap@prueba.helios.test', 'ClaveCap1!', 'Gerente Cap', 'gerente', false);
+  v_gerente_cap := (v_res->>'user_id')::uuid;
+  v_res := public.center_staff_send_welcome(v_center_cap, v_gerente_cap, 'ClaveCap1!');
+  if not (v_res->>'ok')::boolean or v_res->>'status' <> 'sin_configurar' then
+    raise exception '1e. center_staff_send_welcome por capacitador inesperado: %', v_res;
+  end if;
+
+  -- El capacitador NO puede agregar un 2do usuario, ni listar/editar/resetear/quitar personal,
+  -- ni cambiar estado, marca de prueba o cuenta de pago.
   v_failed := false;
   begin
-    perform public.admin_update_medical_center(v_center_a, '{"city":"Valencia"}'::jsonb);
+    perform public.center_staff_add(v_center_cap, 'segundo.cap@prueba.helios.test', 'ClaveCap2!', 'Segundo Cap', 'cajero', false);
   exception when sqlstate '42501' then v_failed := true;
   end;
-  if not v_failed then raise exception '1e. capacitador pudo editar un centro médico'; end if;
+  if not v_failed then raise exception '1e. capacitador pudo agregar un segundo usuario a un centro'; end if;
+
+  v_failed := false;
+  begin
+    perform public.center_staff_list(v_center_cap);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo listar personal del centro'; end if;
+
+  v_failed := false;
+  begin
+    perform public.center_staff_update(v_center_cap, v_gerente_cap, 'Otro Nombre', 'gerente', false);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo editar personal del centro'; end if;
+
+  v_failed := false;
+  begin
+    perform public.center_staff_set_password(v_center_cap, v_gerente_cap, 'OtraClave1!');
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo cambiar contraseña de personal del centro'; end if;
+
+  v_failed := false;
+  begin
+    perform public.center_staff_remove(v_center_cap, v_gerente_cap);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo quitar personal del centro'; end if;
+
+  v_failed := false;
+  begin
+    perform public.admin_set_medical_center_status(v_center_cap, 'paused');
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo pausar un centro médico'; end if;
+
+  v_failed := false;
+  begin
+    perform public.admin_set_medical_center_test(v_center_cap, true);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo cambiar marca de prueba de un centro médico'; end if;
+
+  v_failed := false;
+  begin
+    perform public.admin_set_medical_center_payout_account(v_center_cap, '{"account_holder":"X","holder_document":"V12345678","bank":"Banesco","account_number":"01340000000000009999"}'::jsonb);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '1e. capacitador pudo cambiar la cuenta de pago de un centro médico'; end if;
 
   reset role;
   if not exists (select 1 from audit.admin_actions where action = 'medical_center.created' and target_id = v_center_a)
@@ -719,6 +807,32 @@ begin
      or public.admin_merchant_payout_account(v_doc3)->>'account_number' <> '01080000000000009003' then
     raise exception '3. Doctor 3 desvinculado debía volver a su cuenta propia';
   end if;
+
+  -- El capacitador también puede asignar y desvincular el centro médico de un especialista;
+  -- el operador, no.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_cap::text, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  v_res := public.admin_set_merchant_medical_center(v_doc3, v_center_b);
+  if not (v_res->>'ok')::boolean or (v_res->>'medical_center_id')::uuid <> v_center_b then
+    raise exception '3. capacitador no pudo asignar centro médico a Doctor 3: %', v_res;
+  end if;
+  v_res := public.admin_set_merchant_medical_center(v_doc3, null);
+  if not (v_res->>'ok')::boolean or (v_res->>'medical_center_id') is not null then
+    raise exception '3. capacitador no pudo desvincular centro médico de Doctor 3: %', v_res;
+  end if;
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_operador::text, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  v_failed := false;
+  begin
+    perform public.admin_set_merchant_medical_center(v_doc3, v_center_b);
+  exception when sqlstate '42501' then v_failed := true;
+  end;
+  if not v_failed then raise exception '3. operador pudo asignar centro médico a Doctor 3'; end if;
+
+  -- Restaurar sesión de super_admin antes del cierre del bloque
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_super::text, 'role', 'authenticated', 'aal', 'aal2')::text, true);
 
   reset role;
   raise notice 'TEST 3 OK — afiliación en centro, herencia viva de cuenta/directorio, pausa y asignación/desvinculación';
