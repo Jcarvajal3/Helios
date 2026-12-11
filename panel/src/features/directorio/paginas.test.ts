@@ -178,6 +178,12 @@ comprueba(fuenteDeLaVisita('l.instagram.com', null) === 'instagram', 'Instagram'
 comprueba(fuenteDeLaVisita(null, 'chatgpt.com') === 'chatgpt', 'la utm_source de ChatGPT')
 comprueba(fuenteDeLaVisita('google.com', 'Boletín Octubre') === 'bolet-n-octubre', 'una utm propia manda, limpia')
 comprueba(fuenteDeLaVisita(null, null) === 'directo', 'sin nada, directo')
+comprueba(fuenteDeLaVisita('googleads.g.doubleclick.net', null) === 'publicidad', 'DoubleClick es publicidad')
+comprueba(
+  fuenteDeLaVisita('b24b5389f17721f066196cda969e4286.safeframe.googlesyndication.com', null) === 'publicidad',
+  'SafeFrame de Google Display es publicidad',
+)
+comprueba(fuenteDeLaVisita('atlas.taboolanews.com', null) === 'publicidad', 'Taboola es publicidad')
 comprueba(fuenteDeLaVisita('ejemplo.com', null) === 'otro', 'una web cualquiera, otro')
 comprueba(dominioDe('https://www.Google.com/search?q=odontologo') === 'google.com', 'solo el dominio, sin www')
 comprueba(dominioDe('no es una url') === null, 'un referrer roto no se guarda')

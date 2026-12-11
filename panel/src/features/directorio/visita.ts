@@ -25,7 +25,10 @@ export function useVisitaDelDirectorio(variante: VarianteDelDirectorio): void {
   useEffect(() => {
     const clave = `${variante}|${ruta}`
     if (apuntada.current === clave) return
-    apuntada.current = clave
-    apuntarVisita(variante)
+    return apuntarVisita(variante, {
+      onEnviada: () => {
+        apuntada.current = clave
+      },
+    })
   }, [variante, ruta])
 }

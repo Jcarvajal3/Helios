@@ -138,6 +138,13 @@ export function apuntarContacto(merchantId: string, variante: VarianteDelDirecto
 export const AGENTE_DE_ROBOT =
   /bot|crawl|spider|slurp|mediapartners|google-inspectiontool|lighthouse|headless|phantomjs|facebookexternalhit/i
 
+/**
+ * Tiempo mínimo con la página visible antes de contar la visita (ms):
+ * descarta rebotes instantáneos y aperturas accidentales desde anuncios o
+ * WebViews que se cierran al segundo (2026-12-11).
+ */
+export const ESPERA_DE_VISITA_MS = 2_500
+
 /** ¿Lee la página un robot y no una persona? Sin `navigator` (servidor), sí: no se apunta nada. */
 export function esUnRobot(): boolean {
   try {
@@ -149,20 +156,106 @@ export function esUnRobot(): boolean {
 }
 
 /**
- * Apunta una visita a una página del directorio (`helios_directorio_visita`):
- * con ella se cuentan los visitantes de cada variante de la prueba A/B. Se
- * llama una vez por página montada (`useVisitaDelDirectorio`); la base
- * descarta la misma página del mismo visitante en 30 minutos. Ni se espera
- * ni se avisa de un fallo.
+ * ¿Está la página cargada dentro de un iframe? (p. ej. un anuncio o una vista
+ * incrustada). Si el navegador bloquea el acceso a `window.top` por origen
+ * cruzado, también es un iframe.
  */
-export function apuntarVisita(variante: VarianteDelDirectorio): void {
+export function enIframe(): boolean {
+  try {
+    if (typeof window === 'undefined') return true
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+/** ¿Está la pestaña visible ahora mismo? */
+export function paginaVisible(): boolean {
+  try {
+    return typeof document !== 'undefined' && document.visibilityState === 'visible'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Programa el registro de una visita a una página del directorio
+ * (`helios_directorio_visita`), devolviendo una función para cancelarlo si la
+ * página se desmonta antes de tiempo.
+ *
+ * No cuenta:
+ *  - robots (`esUnRobot`),
+ *  - páginas incrustadas en iframes (`enIframe`),
+ *  - pestañas ocultas o rebotes que salen antes de `ESPERA_DE_VISITA_MS`
+ *    (2,5 s con la página visible).
+ *
+ * Si la pestaña se abre en segundo plano y luego el usuario la trae al frente,
+ * el contador arranca cuando se vuelve visible. Una vez enviada, invoca
+ * `onEnviada` (si se pasó) y deja de escuchar eventos.
+ */
+export function apuntarVisita(
+  variante: VarianteDelDirectorio,
+  {
+    esperaMs = ESPERA_DE_VISITA_MS,
+    onEnviada,
+  }: { esperaMs?: number; onEnviada?: () => void } = {},
+): () => void {
   // Los buscadores ejecutan la página y cada lectura trae un visitante nuevo
   // que nunca toca un botón: inflarían los visitantes de A (indexada) y no
-  // los de B (`noindex`), y la prueba se inclinaría hacia B.
-  if (esUnRobot()) return
-  apuntarSinEsperar('helios_directorio_visita', {
-    p_variante: variante,
-    p_visitante: visitante() ?? null,
-    p_origen: origenDelClic(),
-  })
+  // los de B (`noindex`), y la prueba se inclinaría hacia B. Tampoco contamos
+  // iframes ni rebotes instantáneos (2026-12-11).
+  if (esUnRobot() || enIframe()) return () => {}
+
+  let temporizador: ReturnType<typeof setTimeout> | null = null
+  let cancelada = false
+  let enviada = false
+
+  const limpiarTemporizador = () => {
+    if (temporizador !== null) {
+      clearTimeout(temporizador)
+      temporizador = null
+    }
+  }
+
+  const limpiarEventos = () => {
+    document.removeEventListener('visibilitychange', alCambiarVisibilidad)
+    window.removeEventListener('pagehide', cancelar)
+  }
+
+  const cancelar = () => {
+    cancelada = true
+    limpiarTemporizador()
+    limpiarEventos()
+  }
+
+  const programar = () => {
+    if (cancelada || enviada || temporizador !== null) return
+    if (!paginaVisible()) return
+    temporizador = setTimeout(() => {
+      temporizador = null
+      if (cancelada || enviada || !paginaVisible()) return
+      enviada = true
+      limpiarEventos()
+      apuntarSinEsperar('helios_directorio_visita', {
+        p_variante: variante,
+        p_visitante: visitante() ?? null,
+        p_origen: origenDelClic(),
+      })
+      onEnviada?.()
+    }, esperaMs)
+  }
+
+  const alCambiarVisibilidad = () => {
+    if (paginaVisible()) {
+      programar()
+    } else {
+      limpiarTemporizador()
+    }
+  }
+
+  document.addEventListener('visibilitychange', alCambiarVisibilidad)
+  window.addEventListener('pagehide', cancelar)
+  programar()
+
+  return cancelar
 }

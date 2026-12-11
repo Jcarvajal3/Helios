@@ -113,14 +113,26 @@ export function consultaOrigenes() {
  * el tablero; al cambiar de rango se queda lo anterior en pantalla hasta que
  * llega lo nuevo.
  */
-export function consultaPruebaAB({ desde, hasta }: { desde: string; hasta: string }) {
+export function consultaPruebaAB({
+  desde,
+  hasta,
+  excluirOtro = false,
+}: {
+  desde: string
+  hasta: string
+  excluirOtro?: boolean
+}) {
   return queryOptions({
-    queryKey: [...CLAVE, 'ab', desde, hasta],
+    queryKey: [...CLAVE, 'ab', desde, hasta, excluirOtro],
     refetchInterval: RELECTURA_MS,
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('admin_directorio_ab', { p_desde: desde, p_hasta: hasta })
+      const { data, error } = await supabase.rpc('admin_directorio_ab', {
+        p_desde: desde,
+        p_hasta: hasta,
+        p_excluir_otro: excluirOtro,
+      })
       if (error) throw error
       return leerPruebaAB(data)
     },

@@ -57,7 +57,7 @@
 import { leerCedula } from './datos.ts'
 import { faltanDatosDePago, juntarDatosDePago, leerDatosDePago, quiereEscribirLosDatos } from './datos_pago.ts'
 import type { DatosDePago } from './datos_pago.ts'
-import { decisionDelTexto, esCortesia, normalizar } from './logica.ts'
+import { decisionDelTexto, esCortesia, esRuidoDeDesconocido, normalizar } from './logica.ts'
 import type { EventoDeMensaje } from './logica.ts'
 import {
   BOTON_PAGAR,
@@ -247,7 +247,10 @@ export async function atenderAlPaciente({
   // Alguien sin pagos en cuotas con Helios: lo atiende el equipo. Antes que
   // las fotos: quien no tiene nada que pagar no manda un comprobante (quería
   // agendar y recibía «Recibimos tu comprobante», 2026-11-30).
+  // Si manda ruido accidental (video, unsupported, teclas repetidas, 1–2
+  // caracteres o portapapeles de Gboard), el bot se calla (2026-12-11).
   if (ctx.perfiles.length === 0) {
+    if (esRuidoDeDesconocido(mensaje)) return null
     await guardar({ humano: HORAS_DE_PERSONA })
     await enviar(mensajeSinFinanciamientos(), null)
     return { paso: 'sin_paciente', adjunto: esAdjunto }

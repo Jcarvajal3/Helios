@@ -145,8 +145,11 @@ begin
      or not has_function_privilege('service_role', 'public.bot_directorio_interesado(text, text, text, text)', 'execute') then
     raise exception '1. bot_directorio_interesado debía ser solo de service_role';
   end if;
-  if has_function_privilege('anon', 'public.admin_directorio_ab(date, date)', 'execute') then
+  if has_function_privilege('anon', 'public.admin_directorio_ab(date, date, boolean)', 'execute') then
     raise exception '1. anon no debía llamar a admin_directorio_ab';
+  end if;
+  if to_regprocedure('public.admin_directorio_ab(date, date)') is not null then
+    raise exception '1. quedó la firma vieja de 2 argumentos de admin_directorio_ab';
   end if;
   if has_function_privilege('anon', 'public.helios_directorio_precio_usd(numeric, text)', 'execute')
      or has_function_privilege('authenticated', 'public.helios_directorio_precio_usd(numeric, text)', 'execute') then
@@ -474,8 +477,11 @@ begin
                               "b": {"visitantes": 1, "visitantes_con_clic": 0, "clics": 0}}]'::jsonb then
     raise exception '6. la serie diaria no cuadra: %', v_j -> 'dias';
   end if;
-  if v_j -> 'excluidos' <> '{"visitas_equipo": 1, "clics_equipo": 1}'::jsonb then
+  if v_j -> 'excluidos' <> '{"visitas_equipo": 1, "clics_equipo": 1, "visitas_otro": 0, "clics_otro": 0}'::jsonb then
     raise exception '6. lo excluido no cuadra: %', v_j -> 'excluidos';
+  end if;
+  if jsonb_array_length(v_j -> 'fuentes') < 1 then
+    raise exception '6. faltaba el desglose por fuente: %', v_j -> 'fuentes';
   end if;
   -- La primera visita apuntada: hoy, o antes si ya había reales (las de 2030
   -- son posteriores).
@@ -544,6 +550,45 @@ begin
   end if;
   if (v_j -> 'variantes' -> 1 ->> 'visitas')::int < 3 or (v_j -> 'variantes' -> 1 ->> 'clics')::int < 2 then
     raise exception '6. hoy no trae las visitas y los clics de B de arriba: %', v_j -> 'variantes' -> 1;
+  end if;
+
+  -- =========================================================================
+  -- 6 (bis). Filtrar fuentes «otro» y «publicidad» (20261211225233)
+  -- =========================================================================
+  insert into public.directory_page_views (variant, visitor_id, origin, source, created_at)
+  values ('b', 'v-otro-01', 'publico', 'otro', v_d1),
+         ('b', 'v-pub-01', 'publico', 'publicidad', v_d1);
+  insert into public.directory_contact_clicks (merchant_id, visitor_id, origin, variant, source, created_at)
+  values (v_m40, 'v-otro-01', 'publico', 'b', 'otro', v_d1),
+         (v_m40, 'v-pub-01', 'publico', 'b', 'publicidad', v_d1);
+
+  set local role authenticated;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', v_admin::text, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  v_j := public.admin_directorio_ab('2030-01-01', '2030-01-03', true);
+  v_r := public.admin_directorio_ab('2030-01-01', '2030-01-03', false);
+  reset role;
+
+  if (v_j ->> 'excluir_otro')::boolean is not true
+     or (v_r ->> 'excluir_otro')::boolean is not false then
+    raise exception '6bis. excluir_otro no refleja el filtro';
+  end if;
+  if (v_j -> 'excluidos' ->> 'visitas_otro')::int <> 2
+     or (v_j -> 'excluidos' ->> 'clics_otro')::int <> 2 then
+    raise exception '6bis. visitas_otro / clics_otro no cuadran: %', v_j -> 'excluidos';
+  end if;
+  -- Con p_excluir_otro = true, las 2 visitas y 2 clics de otro/publicidad no suben B.
+  if (v_r -> 'variantes' -> 1 ->> 'visitas')::int - (v_j -> 'variantes' -> 1 ->> 'visitas')::int <> 2
+     or (v_r -> 'variantes' -> 1 ->> 'clics')::int - (v_j -> 'variantes' -> 1 ->> 'clics')::int <> 2 then
+    raise exception '6bis. excluir otro/publicidad debía restar 2 visitas y 2 clics de B: % vs %',
+      v_r -> 'variantes' -> 1, v_j -> 'variantes' -> 1;
+  end if;
+  -- El desglose por fuente siempre incluye otro y publicidad aunque estén excluidos.
+  if not exists (select 1 from jsonb_array_elements(v_j -> 'fuentes') e
+                  where e ->> 'fuente' = 'otro' and (e ->> 'visitas_b')::int = 1 and (e ->> 'clics_b')::int = 1)
+     or not exists (select 1 from jsonb_array_elements(v_j -> 'fuentes') e
+                     where e ->> 'fuente' = 'publicidad' and (e ->> 'visitas_b')::int = 1 and (e ->> 'clics_b')::int = 1) then
+    raise exception '6bis. fuentes no trae el desglose de otro y publicidad: %', v_j -> 'fuentes';
   end if;
 
   -- =========================================================================

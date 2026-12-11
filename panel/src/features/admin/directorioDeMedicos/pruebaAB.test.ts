@@ -32,6 +32,7 @@ console.log('── Leer admin_directorio_ab() ───────────
 const p = leerPruebaAB({
   desde: '2026-11-09',
   hasta: '2026-11-11',
+  excluir_otro: true,
   variantes: [
     { variante: 'b', ruta: '/consultas', visitas: '40', visitantes: 30, clics: 9, visitantes_con_clic: 6, interesados: 4, convertidos: 1 },
     { variante: 'a', ruta: '/directorio', visitas: 50, visitantes: 35, clics: 7, visitantes_con_clic: 5, interesados: 0, convertidos: 0 },
@@ -48,7 +49,12 @@ const p = leerPruebaAB({
     { merchant_id: 'm2', medico: 'Dr. Luis Paz', precio_cur: null, moneda: 'EUR', en_b: 'true', clics_a: '2' },
     { medico: 'Sin id' },
   ],
-  excluidos: { visitas_equipo: 3, clics_equipo: '2' },
+  fuentes: [
+    { fuente: 'otro', visitas_a: 1, visitantes_a: 1, clics_a: 0, visitas_b: '100', visitantes_b: 80, clics_b: 40 },
+    { fuente: 'google', visitas_a: 20, visitantes_a: 15, clics_a: 4, visitas_b: 0, visitantes_b: 0, clics_b: 0 },
+    { visitas_a: 5 },
+  ],
+  excluidos: { visitas_equipo: 3, clics_equipo: '2', visitas_otro: 101, clics_otro: '40' },
   visitas_desde: '2026-11-09',
 })
 comprueba(p.desde === '2026-11-09' && p.hasta === '2026-11-11', 'el rango')
@@ -68,7 +74,20 @@ comprueba(
   'en_b solo es verdad con true; sin precio es null, no 0',
   p.medicos[1],
 )
-comprueba(p.excluidos.visitasEquipo === 3 && p.excluidos.clicsEquipo === 2, 'lo del equipo', p.excluidos)
+comprueba(
+  p.excluidos.visitasEquipo === 3 &&
+    p.excluidos.clicsEquipo === 2 &&
+    p.excluidos.visitasOtro === 101 &&
+    p.excluidos.clicsOtro === 40,
+  'lo excluido (equipo y otra web)',
+  p.excluidos,
+)
+comprueba(p.excluirOtro === true, 'excluirOtro se lee')
+comprueba(
+  p.fuentes.length === 2 && p.fuentes[0].fuente === 'otro' && p.fuentes[0].visitasB === 100 && p.fuentes[1].visitantesA === 15,
+  'el desglose por fuente descarta filas sin nombre y lee números en texto',
+  p.fuentes,
+)
 comprueba(p.visitasDesde === '2026-11-09', 'visitas_desde')
 
 const vacia = leerPruebaAB(null)

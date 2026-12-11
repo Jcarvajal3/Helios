@@ -59,17 +59,32 @@ export type MedicoDeLaPrueba = {
   convertidosB: number
 }
 
+/** Desglose de tráfico público por fuente (`source`) en las dos variantes. */
+export type FuenteDeLaPrueba = {
+  fuente: string
+  visitasA: number
+  visitantesA: number
+  clicsA: number
+  visitasB: number
+  visitantesB: number
+  clicsB: number
+}
+
 export type PruebaAB = {
   desde: string
   hasta: string
+  /** Si las cifras principales excluyen `otro` y `publicidad`. */
+  excluirOtro: boolean
   a: CifrasDeVariante
   b: CifrasDeVariante
   /** Todos los días del rango, el más viejo primero. */
   dias: DiaDeLaPrueba[]
   /** El de más clics primero, como lo manda la base. */
   medicos: MedicoDeLaPrueba[]
-  /** Lo del equipo y las clínicas: no entra en ninguna cifra de arriba. */
-  excluidos: { visitasEquipo: number; clicsEquipo: number }
+  /** Desglose completo por fuente (siempre incluye todas, incluso las excluidas). */
+  fuentes: FuenteDeLaPrueba[]
+  /** Lo del equipo/clínicas y el tráfico de redes/otra web en este rango. */
+  excluidos: { visitasEquipo: number; clicsEquipo: number; visitasOtro: number; clicsOtro: number }
   /** El día de la primera visita apuntada: antes no se contaban visitas. */
   visitasDesde: string | null
 }
@@ -119,6 +134,7 @@ export function leerPruebaAB(raw: unknown): PruebaAB {
   return {
     desde: texto(r.desde),
     hasta: texto(r.hasta),
+    excluirOtro: booleano(r.excluir_otro),
     a: leerCifras('a', deLa('a')),
     b: leerCifras('b', deLa('b')),
     dias: comoLista(r.dias)
@@ -144,7 +160,26 @@ export function leerPruebaAB(raw: unknown): PruebaAB {
         }
       })
       .filter((m) => m.merchantId !== ''),
-    excluidos: { visitasEquipo: numero(excluidos.visitas_equipo), clicsEquipo: numero(excluidos.clics_equipo) },
+    fuentes: comoLista(r.fuentes)
+      .map((fila) => {
+        const f = comoFila(fila)
+        return {
+          fuente: texto(f.fuente),
+          visitasA: numero(f.visitas_a),
+          visitantesA: numero(f.visitantes_a),
+          clicsA: numero(f.clics_a),
+          visitasB: numero(f.visitas_b),
+          visitantesB: numero(f.visitantes_b),
+          clicsB: numero(f.clics_b),
+        }
+      })
+      .filter((f) => f.fuente !== ''),
+    excluidos: {
+      visitasEquipo: numero(excluidos.visitas_equipo),
+      clicsEquipo: numero(excluidos.clics_equipo),
+      visitasOtro: numero(excluidos.visitas_otro),
+      clicsOtro: numero(excluidos.clics_otro),
+    },
     visitasDesde: textoONulo(r.visitas_desde),
   }
 }

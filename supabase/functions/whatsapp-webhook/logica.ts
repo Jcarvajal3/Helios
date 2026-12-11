@@ -253,3 +253,54 @@ export function esCortesia(m: { type: string; texto: string | null; boton?: stri
   const palabras = n.split(' ')
   return palabras.length <= MAXIMO_DE_PALABRAS_DE_CORTESIA && palabras.every((p) => PALABRAS_DE_CORTESIA.has(p))
 }
+
+/** Tipos que un desconocido no manda cuando pregunta algo real: videos/GIFs y mensajes no soportados. */
+const TIPOS_DE_RUIDO = new Set(['video', 'unsupported'])
+
+/**
+ * Mensajes de ayuda que pega el portapapeles de Gboard (teclado de Android)
+ * cuando alguien toca la barra del teclado sin querer (2026-12-11).
+ */
+const PORTAPAPELES_GBOARD =
+  /bienvenido al portapapeles de gboard|para pegar un clip en el cuadro de texto|para fijar un clip mantenlo presionado/i
+
+/** Saludos alargados que sí son de alguien real («holaaaa», «buenaaas»). */
+const SALUDO_ALARGADO = /^(hola+|buena+s*|porfa+)$/
+
+/**
+ * ¿Una palabra suelta es solo ruido de teclado?
+ *  - 1 o 2 caracteres sueltos («a», «ll», «xl», «e»);
+ *  - la misma letra repetida 3+ veces («mmm», «yyyyyyy», «aaaa»);
+ *  - una racha de 4+ letras iguales dentro del mismo bloque («qaaaaaaa», «mmmmnvhm»),
+ *    salvo saludos alargados reales.
+ */
+function esPalabraBasura(palabra: string): boolean {
+  if (palabra.length <= 2) return true
+  if (/^(.)\1{2,}$/.test(palabra)) return true
+  if (/(.)\1{3,}/.test(palabra) && !SALUDO_ALARGADO.test(palabra)) return true
+  return false
+}
+
+/**
+ * ¿Un mensaje de alguien que NO es paciente es ruido accidental (2026-12-11)?
+ * Un `video` (incluidos GIFs), un `unsupported`, un texto del portapapeles de
+ * Gboard, 1–2 caracteres sueltos o palabras hechas solo de teclas repetidas
+ * («mmmmmm», «yyyyyyy», «J xl»). Solo se aplica a desconocidos (`perfiles.length === 0`):
+ * un paciente registrado nunca queda silenciado por esto.
+ */
+export function esRuidoDeDesconocido(m: {
+  type: string
+  texto: string | null
+  boton?: string | null
+  adjunto?: unknown
+}): boolean {
+  if (m.boton || m.adjunto) return false
+  if (TIPOS_DE_RUIDO.has(m.type)) return true
+  if (m.type !== 'text' || !m.texto) return false
+  const n = normalizar(m.texto)
+  if (n === '') return true
+  if (PORTAPAPELES_GBOARD.test(n)) return true
+  if (n.length <= 2) return true
+  const palabras = n.split(' ')
+  return palabras.every(esPalabraBasura)
+}

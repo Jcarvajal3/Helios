@@ -1504,19 +1504,23 @@ decisiones: `docs/06-PRUEBA-AB-DEL-DIRECTORIO.md`. Variante: `text`, `'a'` o
   helios_directorio(), en su orden…, consultation_price_usd numeric)` —
   **anon y authenticated**. Los publicados que entran en B, en el **mismo
   orden sorteado** de `helios_directorio()` (se filtra sin reordenar).
-- `admin_directorio_ab(p_desde date, p_hasta date) → jsonb` —
+- `admin_directorio_ab(p_desde date, p_hasta date, p_excluir_otro boolean default false) → jsonb` —
   `is_platform_admin()` (`42501` si no). Días de Caracas, los dos incluidos;
   `22023` si `p_desde > p_hasta` o pasa de 366 días. Sin `p_hasta`, hoy; sin
-  `p_desde`, los 7 días que acaban en `p_hasta`.
+  `p_desde`, los 7 días que acaban en `p_hasta`. Con `p_excluir_otro = true`
+  descarta de `variantes`, `dias` y `medicos` las visitas y los clics cuya
+  fuente sea `'otro'` o `'publicidad'` (`20261211225233`).
   ```
-  { desde, hasta,
+  { desde, hasta, excluir_otro,
     variantes: [ { variante: 'a', ruta: '/directorio', visitas, visitantes, clics,
                    visitantes_con_clic, interesados, convertidos },
                  { variante: 'b', ruta: '/consultas', … } ],
     dias: [ { dia, a: { visitantes, visitantes_con_clic, clics }, b: { … } } ],
     medicos: [ { merchant_id, medico, precio_cur, moneda, en_b,
                  clics_a, clics_b, interesados_b, convertidos_b } ],
-    excluidos: { visitas_equipo, clics_equipo },
+    fuentes: [ { fuente, visitas_a, visitantes_a, clics_a,
+                 visitas_b, visitantes_b, clics_b } ],
+    excluidos: { visitas_equipo, clics_equipo, visitas_otro, clics_otro },
     visitas_desde }
   ```
   `visitantes`: `coalesce(visitor_id, id)` distintos de las visitas.
@@ -1529,8 +1533,11 @@ decisiones: `docs/06-PRUEBA-AB-DEL-DIRECTORIO.md`. Variante: `text`, `'a'` o
   (`helios_directorio_conversion`, §2.12). `medicos`: los que entran hoy en B
   y cualquiera con un clic o un interesado de B en el rango, el de más clics
   (A + B) primero; `medico` es el nombre de la tarjeta, `precio_cur` y
-  `moneda` los de la tarjeta (`precio_cur` null si no tiene). `excluidos`: las
-  visitas y los clics de `equipo` y `clinica` en el rango. `visitas_desde`: el
+  `moneda` los de la tarjeta (`precio_cur` null si no tiene). `fuentes`:
+  desglose completo por `source` (sin filtrar por `p_excluir_otro`) ordenado
+  por visitantes totales. `excluidos`: las visitas y los clics de `equipo` y
+  `clinica`, y además las de `otro` y `publicidad` (`visitas_otro`,
+  `clics_otro`) en el rango. `visitas_desde`: el
   día de la primera visita apuntada (cualquier origen), o null.
 
 Suite: `supabase/tests/directorio_ab_smoke.sql`.

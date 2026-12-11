@@ -40,10 +40,11 @@ export function LogoWhatsApp({ className = 'size-4' }: { className?: string }) {
  * consulta (si los tiene), el «50% inicial», las «2 cuotas» y el botón para
  * escribirle.
  *
- * Compacta, para que en el teléfono se vean varias de un vistazo, y entera
- * clicable: tocar cualquier parte abre el mismo chat que el botón. Solo el
- * nombre (a su ficha, `/medico/<slug>`) y el enlace a la red social quedan
- * por encima y llevan a otro sitio.
+ * Compacta, para que en el teléfono se vean varias de un vistazo. Solo el
+ * botón «Agendar cita» abre el chat de WhatsApp (2026-12-11: antes toda la
+ * tarjeta era un enlace, y al hacer scroll o apoyar el dedo en el teléfono
+ * abría chats involuntarios). El nombre (a su ficha, `/medico/<slug>`) y el
+ * enlace a la red social llevan a sus destinos.
  *
  * Es la misma en `/directorio` y en la vista previa del superadmin, así que
  * lo que el equipo ve al editar es lo que verá el paciente. `onContacto`
@@ -87,18 +88,6 @@ export function TarjetaDeMedico({
       onMouseMove={seguirLaLuz}
       className="directorio-tarjeta group relative flex h-full flex-col gap-[22px] overflow-hidden rounded-[34px] border p-[26px]"
     >
-      {/* Toda la tarjeta lleva al chat. Para el teclado y el lector de
-          pantalla, el enlace es el botón de abajo. */}
-      <a
-        href={enlace}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onContacto}
-        aria-hidden
-        tabIndex={-1}
-        className="absolute inset-0 z-[1] rounded-[inherit]"
-      />
-
       <div className="relative flex items-center gap-4">
         <IlustracionDeEspecialidad clave={medico.clave} />
         <div className="min-w-0">

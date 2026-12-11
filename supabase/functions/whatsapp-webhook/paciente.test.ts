@@ -324,6 +324,27 @@ async function main() {
     comprueba(!r.fns.includes('bot_comprobante_nuevo') && r.guardados.some((g) => g.p_humano_horas === 8), 'no la encola y se calla 8 h')
   }
 
+  console.log('\nRuido accidental de quien no es paciente (2026-12-11)')
+  for (const [etiqueta, msg] of [
+    ['video', { type: 'video', texto: null }],
+    ['unsupported', { type: 'unsupported', texto: null }],
+    ['un carácter', { texto: 'a' }],
+    ['dos caracteres', { texto: 'Ll' }],
+    ['letras repetidas', { texto: 'mmmmmm' }],
+    ['portapapeles de Gboard', { texto: 'Bienvenido al portapapeles de Gboard; todo texto que copies se guardará aquí.' }],
+  ] as const) {
+    const r = await correr(msg, contexto({ perfiles: [] }))
+    comprueba(r.res === null && r.textos.length === 0 && r.guardados.length === 0, `${etiqueta}: silencio total`, r.textos.join(' | '))
+  }
+  {
+    const r = await correr({ texto: 'Hola, quiero agendar una consulta' }, contexto({ perfiles: [] }))
+    comprueba(r.textos.length === 1 && r.textos[0].includes('Nuestro equipo te responderá'), 'una consulta real de un desconocido sí recibe respuesta')
+  }
+  {
+    const r = await correr({ type: 'video', texto: null }, contexto())
+    comprueba(r.textos.length === 1, 'un paciente registrado que manda un video NO queda silenciado por la regla de desconocidos')
+  }
+
   console.log('\nLa cortesía no pide respuesta (2026-11-20)')
   for (const texto of ['Gracias', 'ok gracias', 'Sí', '👍']) {
     const r = await correr({ texto }, contexto())

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FlaskConical } from 'lucide-react'
 
@@ -24,6 +24,8 @@ import {
   formatPct,
 } from '@/components/ui'
 import { consultaPruebaAB } from '@/features/admin/directorioDeMedicos/api'
+import { nombreDeFuente } from '@/features/admin/directorioDeMedicos/directorioDeMedicos'
+import { FUENTES_DE_RUIDO } from '@/features/directorio/origen'
 import {
   CONFIANZA_NECESARIA,
   MINIMO_DE_VISITANTES,
@@ -35,6 +37,7 @@ import {
 } from '@/features/admin/directorioDeMedicos/pruebaAB'
 import type {
   CifrasDeVariante,
+  FuenteDeLaPrueba,
   MedicoDeLaPrueba,
   PruebaAB,
   RangoDeLaPrueba,
@@ -43,6 +46,10 @@ import type {
 } from '@/features/admin/directorioDeMedicos/pruebaAB'
 
 const OPCIONES_RANGO = RANGOS_DE_LA_PRUEBA.map((d) => ({ value: String(d), label: `${d} días` }))
+const OPCIONES_TRAFICO = [
+  { value: 'limpio', label: 'Sin «Otra web»' },
+  { value: 'todo', label: 'Todo' },
+]
 
 const LETRA: Record<Variante, string> = { a: 'A', b: 'B' }
 const QUE_ES: Record<Variante, string> = {
@@ -80,8 +87,9 @@ export function VistaPruebaAB({
   dias: RangoDeLaPrueba
   onDias: (dias: RangoDeLaPrueba) => void
 }) {
+  const [excluirOtro, setExcluirOtro] = useState(true)
   const rango = rangoDeLaPrueba(dias, diaOperativo())
-  const consulta = useQuery(consultaPruebaAB(rango))
+  const consulta = useQuery(consultaPruebaAB({ ...rango, excluirOtro }))
   const p = consulta.data
 
   return (
@@ -95,6 +103,13 @@ export function VistaPruebaAB({
               const d = RANGOS_DE_LA_PRUEBA.find((r) => String(r) === v)
               if (d) onDias(d)
             }}
+          />
+        </Filtro>
+        <Filtro label="Tráfico">
+          <Segmented
+            options={OPCIONES_TRAFICO}
+            value={excluirOtro ? 'limpio' : 'todo'}
+            onChange={(v) => setExcluirOtro(v === 'limpio')}
           />
         </Filtro>
         <p className="type-panel-caption text-on-surface-variant">
@@ -150,8 +165,18 @@ function Resultados({ prueba: p }: { prueba: PruebaAB }) {
         Solo cuenta el tráfico público. No entran {p.excluidos.visitasEquipo}{' '}
         {p.excluidos.visitasEquipo === 1 ? 'visita' : 'visitas'} ni {p.excluidos.clicsEquipo}{' '}
         {p.excluidos.clicsEquipo === 1 ? 'clic' : 'clics'} del equipo y del personal de las clínicas en este rango.
+        {p.excluidos.visitasOtro + p.excluidos.clicsOtro > 0 && (
+          <>
+            {' '}
+            {p.excluirOtro ? 'Se excluyen además' : 'Se incluyen'}{' '}
+            {p.excluidos.visitasOtro} {p.excluidos.visitasOtro === 1 ? 'visita' : 'visitas'} y {p.excluidos.clicsOtro}{' '}
+            {p.excluidos.clicsOtro === 1 ? 'clic' : 'clics'} de «Otra web» y redes de anuncios.
+          </>
+        )}
         {p.visitasDesde !== null && !antesDeLasVisitas && <> Visitas contadas desde el {formatDay(p.visitasDesde)}.</>}
       </p>
+
+      {p.fuentes.length > 0 && <DesglosePorFuente fuentes={p.fuentes} excluirOtro={p.excluirOtro} />}
 
       <LineChart
         title="Tasa de clic por día"
@@ -309,6 +334,45 @@ function Comparacion({ a, b }: { a: CifrasDeVariante; b: CifrasDeVariante }) {
         Visitantes: navegadores distintos. Tasa de clic: visitantes que tocaron un botón de WhatsApp entre los visitantes.
         Interesados y pacientes solo existen en B: en A el botón va directo al WhatsApp del médico, sin pasar por el de
         Helios, así que no se pueden contar (—, no cero).
+      </p>
+    </div>
+  )
+}
+
+const ES_RUIDO = new Set<string>(FUENTES_DE_RUIDO)
+
+/** Desglose de todo el tráfico público por fuente (`source`), en A y B. */
+function DesglosePorFuente({
+  fuentes,
+  excluirOtro,
+}: {
+  fuentes: FuenteDeLaPrueba[]
+  excluirOtro: boolean
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Table headers={['Fuente', 'Visitantes A', 'Clics A', 'Visitantes B', 'Clics B']}>
+        {fuentes.map((f) => {
+          const excluida = excluirOtro && ES_RUIDO.has(f.fuente)
+          return (
+            <Tr key={f.fuente}>
+              <Td className={excluida ? 'text-on-surface-variant' : 'font-medium text-on-surface'}>
+                <span className="inline-flex items-center gap-2">
+                  <span>{nombreDeFuente(f.fuente)}</span>
+                  {excluida && <Badge tone="neutral">Excluida</Badge>}
+                </span>
+              </Td>
+              <Td className="tabular-nums">{cuenta(f.visitantesA)}</Td>
+              <Td className="tabular-nums">{cuenta(f.clicsA)}</Td>
+              <Td className="tabular-nums">{cuenta(f.visitantesB)}</Td>
+              <Td className="tabular-nums">{cuenta(f.clicsB)}</Td>
+            </Tr>
+          )
+        })}
+      </Table>
+      <p className="type-panel-caption text-on-surface-variant">
+        Desglose completo del tráfico público por fuente en este rango. Con «Sin «Otra web»» activo, las filas marcadas
+        como excluidas («Otra web» y «Redes de anuncios») no entran en el veredicto ni en las gráficas.
       </p>
     </div>
   )

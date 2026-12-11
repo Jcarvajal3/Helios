@@ -8,6 +8,7 @@ import {
   decisionDelBoton,
   decisionDelTexto,
   esCortesia,
+  esRuidoDeDesconocido,
   extraerEventos,
   horaDelEstado,
   igualSeguro,
@@ -256,6 +257,40 @@ comprueba(esCortesia({ type: 'reaction', texto: null }), 'una reacción es corte
 comprueba(esCortesia({ type: 'sticker', texto: null }), 'un sticker es cortesía')
 comprueba(!esCortesia({ type: 'image', texto: null, adjunto: { id: 'm', mime: 'image/jpeg' } }), 'una foto no (puede ser un comprobante)')
 comprueba(!esCortesia({ type: 'interactive', texto: 'Sí', boton: 'paciente:pagar' }), 'un botón no')
+
+console.log('\nEl ruido de desconocidos se silencia (2026-12-11)')
+for (const t of [
+  'a',
+  'Ll',
+  ',',
+  'J xl',
+  'E. B v,vz. "!',
+  'mmmmmm',
+  'Mmm..',
+  'yyyyyyy',
+  'Qaaaaaaaqqqqqqqqqaa',
+  'Bienvenido al portapapeles de Gboard; todo texto que copies se guardará aquí.',
+  'Para pegar un clip en el cuadro de texto, tócalo.',
+  'Para fijar un clip, manténlo presionado. Después de una hora, se borrarán todos los clips.',
+]) {
+  comprueba(esRuidoDeDesconocido(texto_(t)), `«${t.slice(0, 40)}» es ruido`)
+}
+for (const t of [
+  'Hola',
+  'Holaaaa',
+  'Buenas tardes',
+  'Holaaaa quiero información',
+  'Cuánto cuesta una consulta?',
+  'Mañana a las 11',
+  'No entiendo qué es esto',
+]) {
+  comprueba(!esRuidoDeDesconocido(texto_(t)), `«${t}» NO es ruido`)
+}
+comprueba(esRuidoDeDesconocido({ type: 'video', texto: null }), 'un video es ruido para un desconocido')
+comprueba(esRuidoDeDesconocido({ type: 'unsupported', texto: null }), 'un unsupported es ruido')
+comprueba(!esRuidoDeDesconocido({ type: 'audio', texto: null }), 'un audio no se descarta aquí')
+comprueba(!esRuidoDeDesconocido({ type: 'image', texto: null, adjunto: { id: 'm', mime: 'image/jpeg' } }), 'una foto no es ruido')
+comprueba(!esRuidoDeDesconocido({ type: 'interactive', texto: 'a', boton: 'paciente:pagar' }), 'un botón no es ruido')
 
 console.log('\nEl secreto')
 comprueba(igualSeguro('abc', 'abc') && !igualSeguro('abc', 'abd') && !igualSeguro('abc', 'abcd'), 'compara bien')

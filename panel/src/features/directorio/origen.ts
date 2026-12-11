@@ -45,8 +45,16 @@ const DOMINIOS: Array<[RegExp, string]> = [
   [/(^|\.)tiktok\.com$/, 'tiktok'],
   [/(^|\.)x\.com$|(^|\.)twitter\.com$|^t\.co$/, 'x'],
   [/(^|\.)linkedin\.com$|^lnkd\.in$/, 'linkedin'],
+  [/(^|\.)doubleclick\.net$|(^|\.)googlesyndication\.com$|(^|\.)googleadservices\.com$/, 'publicidad'],
+  [/(^|\.)taboolanews\.com$|(^|\.)taboola\.com$|(^|\.)outbrain\.com$|(^|\.)mgid\.com$/, 'publicidad'],
   [/(^|\.)conhelios\.com$|^localhost$/, 'interno'],
 ]
+
+/**
+ * Fuentes que concentran redes de anuncios / sitios desconocidos y pueden
+ * distorsionar la prueba A/B si no se separan (2026-12-11).
+ */
+export const FUENTES_DE_RUIDO = ['otro', 'publicidad'] as const
 
 /** Los asistentes con IA marcan sus enlaces con `utm_source` (ChatGPT: «chatgpt.com»). */
 const UTM_CONOCIDAS: Array<[RegExp, string]> = [

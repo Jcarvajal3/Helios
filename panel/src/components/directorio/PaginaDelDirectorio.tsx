@@ -43,8 +43,9 @@ import { useVisitaDelDirectorio } from '@/features/directorio/visita'
  *
  * Es una página para convertir: el titular, una línea y las especialidades
  * caben en la primera pantalla del teléfono junto a las primeras tarjetas, y
- * cada tarjeta entera lleva al chat (el nombre, a su ficha). Sin buscador
- * (2026-10-27): con pocos médicos, las especialidades bastan.
+ * el botón «Agendar cita» de cada tarjeta lleva al chat (el nombre, a su
+ * ficha). Sin buscador (2026-10-27): con pocos médicos, las especialidades
+ * bastan.
  *
  * Cada especialidad es un enlace a su página (2026-10-30): así Google las
  * sigue y cada una puede salir sola en los resultados («ginecólogos con

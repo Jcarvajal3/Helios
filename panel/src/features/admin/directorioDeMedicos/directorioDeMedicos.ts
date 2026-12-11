@@ -624,6 +624,7 @@ const NOMBRE_DE_FUENTE: Record<string, string> = {
   x: 'X (Twitter)',
   linkedin: 'LinkedIn',
   directo: 'Directo (sin página de origen)',
+  publicidad: 'Redes de anuncios',
   otro: 'Otra web',
   interno: 'Desde Helios',
   sin_dato: 'Sin dato (antes del 30/10/2026)',
